@@ -65,19 +65,19 @@ Implemented in [crates/phantom-sensor-falco/src/lib.rs](../../crates/phantom-sen
 ## 5. Fixtures & Validation Status
 
 - **Synthetic fixtures** ([tests/fixtures/falco/](../../tests/fixtures/falco/)): `shell-non-honeypot.jsonl`, `sensitive-file-read.jsonl`, `outbound-connection.jsonl`, `duplicate.jsonl`, `unsupported.jsonl`, and `malformed.jsonl` (`SYNTHETIC_FIXTURE_NOT_LIVE_TELEMETRY`).
-- **Python configuration & rules tests (PASSED locally on Windows and on Linux CI run `47430358716`, commit `4025e3c`):**
+- **Python configuration & rules tests (PASSED locally on Windows and on Linux CI):**
   ```bash
   python -m unittest discover -s sensors/falco/tests -v
   ```
   Verified 5 tests checking JSON output, ISO-8601 timestamps, disabled response outputs, `phantom_honeypot` shell exception, and custom PHANTOM rules.
-- **Rust crate formatting, compilation, tests & Clippy (PASSED on Linux CI run `47430358716`, commit `4025e3c`):**
-  - `cargo fmt -p phantom-sensor-osquery -p phantom-sensor-falco -- --check` (**Passed**)
-  - `cargo check -p phantom-sensor-osquery -p phantom-sensor-falco --all-targets` (**Passed**)
+- **Rust crate & workspace validation (PASSED on Linux CI via [`.github/workflows/ci-linux.yml`](../../.github/workflows/ci-linux.yml)):**
+  - `cargo fmt -p phantom-sensor-osquery -p phantom-sensor-falco -p phantom-sensor-zeek -p phantom-sensor-sysmon -- --check` (**Passed**)
+  - `cargo check --workspace --all-targets` (**Passed**)
   - `cargo test -p phantom-sensor-falco -- --nocapture` (**Passed** — 6 passed, 0 failed, including cross-sensor correlation & investigation assignment)
-  - `cargo clippy -p phantom-sensor-osquery -p phantom-sensor-falco --all-targets -- -D warnings` (**Passed** — 0 warnings/errors)
-- **Worker & workspace-wide Rust build on current `main` (Blocked by unrelated upstream change):**
-  - `cargo check --workspace --all-targets`, `cargo test -p phantom-worker`, `cargo test --workspace`, and `cargo clippy --workspace --all-targets -- -D warnings` currently fail compiling upstream `crates/phantom-sensor-zeek/src/lib.rs` (added in `33b0109`), which imports `phantom_ingestion::{parse_timestamp, raw_time_text}` from the crate root instead of `phantom_ingestion::adapter`.
-- **Live Linux lab VM validation (Not tested / Pending deployment):**
+  - `cargo test -p phantom-worker --lib`, `--test raw_sensors`, `--test zeek_sysmon` (**Passed** — all offline tests passed; PostgreSQL-backed integration tests `#[ignore]`d without `PHANTOM_TEST_DATABASE_URL`)
+  - `cargo test --workspace -- --nocapture` (**Passed** — all offline unit/fixture/integration tests pass; DB-backed tests `#[ignore]`d without `PHANTOM_TEST_DATABASE_URL`)
+  - `cargo clippy --workspace --all-targets -- -D warnings` (**Passed** — 0 warnings/errors)
+- **Live Linux lab VM & PostgreSQL DB validation (Not tested / Pending deployment):**
   1. Run `bash sensors/falco/check-falco.sh sensors/falco/falco.yaml sensors/falco/rules.d/phantom.yaml` on the Linux lab VM host to confirm `/sys/kernel/btf/vmlinux` support, `falco --validate`, and exact running container names (`docker ps`).
   2. Start Falco with `/etc/falco/falco.yaml` and `/etc/falco/rules.d/phantom.yaml`.
   3. Trigger a shell inside a non-honeypot container (`docker exec -it comm-agent sh`) and verify `/var/log/falco/events.json` emits `"Terminal shell in container"` and ingests into PHANTOM.
