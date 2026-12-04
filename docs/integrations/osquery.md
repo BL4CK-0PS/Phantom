@@ -113,17 +113,22 @@ Implemented in [crates/phantom-sensor-osquery/src/verify.rs](../../crates/phanto
 
 - **Synthetic fixtures** (under [tests/fixtures/osquery/](../../tests/fixtures/osquery/)):
   `listening-ports.jsonl`, `processes-snapshot.jsonl`, `iptables-rules.jsonl`, `iptables-unsupported.jsonl`, `empty-snapshot.jsonl`, `failed-query.jsonl`, `malformed.jsonl`, `duplicate.jsonl`, `verification-results.json`. All are synthetic test fixtures, not live host captures.
-- **Static & Python validation (runnable anywhere with Python 3):**
+- **Static & Python validation (verified locally on Windows and on Linux CI):**
   ```bash
   python -m unittest discover -s sensors/osquery/tests -v
   ```
-- **Rust formatting & tests (Linux / permitted build environment):**
+- **Rust formatting, tests & Clippy (verified on Linux CI via [`.github/workflows/ci-linux.yml`](../../.github/workflows/ci-linux.yml)):**
   ```bash
-  cargo fmt --all -- --check
-  cargo clippy -p phantom-sensor-osquery -p phantom-worker --all-targets -- -D warnings
-  cargo test -p phantom-sensor-osquery
-  cargo test -p phantom-worker --test raw_sensors
+  cargo fmt -p phantom-sensor-osquery -- --check
+  cargo check --workspace --all-targets
+  cargo test -p phantom-sensor-osquery -- --nocapture
+  cargo test -p phantom-worker --lib -- --nocapture
+  cargo test -p phantom-worker --test raw_sensors -- --nocapture
+  cargo test --workspace -- --nocapture
+  cargo clippy --workspace --all-targets -- -D warnings
   ```
+  - On Linux CI (`ubuntu-latest`), `phantom-sensor-osquery` (12 unit/fixture tests), `phantom-worker` (5 lib + 2 non-DB `raw_sensors` tests; 1 PostgreSQL-backed test `#[ignore]`d without `PHANTOM_TEST_DATABASE_URL`), full workspace unit/fixture tests, and `cargo clippy --workspace --all-targets -- -D warnings` all pass. `cargo fmt --all -- --check` currently fails on pre-existing unformatted workspace files outside `phantom-sensor-osquery`.
+  - On the Windows development workstation, Rust build scripts and `rustfmt` remain blocked by Windows Application Control (`os error 4551`), so Rust validation runs on the Linux CI workflow.
 - **Live Linux lab VM validation (pending until deployed on Linux VM):**
   1. Run `bash sensors/osquery/check-osquery.sh sensors/osquery/osquery.conf` on the lab VM and verify `osqueryd --config_check` passes and record whether `iptables` uses legacy netfilter or `nf_tables`.
   2. Start `osqueryd` with `/etc/osquery/osquery.conf`, verify `/var/log/osquery/osqueryd.results.log` emits valid JSON lines for `listening_ports`, `processes`, and `iptables`, and capture recorded lines to supplement synthetic fixtures.
