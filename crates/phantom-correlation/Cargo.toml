@@ -1,0 +1,15 @@
+[package]
+name = "phantom-correlation"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+chrono.workspace = true
+phantom-domain.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
