@@ -18,20 +18,22 @@ import {
   previewFirewallStates,
   previewGraph,
   previewInvestigation,
+  previewInvestigations,
   previewPolicies,
   previewReportSummary,
   previewRisk,
 } from './preview/previewScreens';
 import { ReportsScreen } from './reports/ReportsScreen';
 
-describe('Remaining P0 screens', () => {
-  it('renders Operations Dashboard with separate risk/confidence and sensor health', async () => {
+describe('Remaining P0 & P3 screens', () => {
+  it('renders Operations Dashboard with separate risk/confidence, metrics breakdown and filters', async () => {
     const user = userEvent.setup();
     const onOpenInvestigation = vi.fn();
 
     render(
       <DashboardScreen
         overview={previewDashboard}
+        investigations={previewInvestigations}
         recentEvents={previewEvents}
         recentExecutions={previewExecutions}
         isSyntheticPreview
@@ -41,12 +43,59 @@ describe('Remaining P0 screens', () => {
 
     expect(screen.getByTestId('dashboard-screen')).toBeInTheDocument();
     expect(screen.getByText(/Synthetic preview fixture/i)).toBeInTheDocument();
+    expect(screen.getByText('Total investigations')).toBeInTheDocument();
+    expect(screen.getByText('1 open · 1 closed')).toBeInTheDocument();
     expect(screen.getByText('Events (24h)')).toBeInTheDocument();
     expect(screen.getByText('Quarantined (24h)')).toBeInTheDocument();
+    expect(screen.getByText('Events by sensor & evidence type')).toBeInTheDocument();
+    expect(screen.getByText('Risk distribution & confidence')).toBeInTheDocument();
     expect(screen.getByText('Confidence: Moderate (0.74)')).toBeInTheDocument();
+
+    // Filter investigations to closed
+    await user.click(screen.getByRole('button', { name: 'Closed (1)' }));
+    expect(screen.getByText(/Closed brute-force probe/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open (1)' }));
+
+    // Filter recent events to empty combination and clear cleanly
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Filter recent events by sensor' }),
+      'zeek',
+    );
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Filter recent events by evidence type' }),
+      'predicted',
+    );
+    expect(screen.getByText('No events match current filters')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.queryByText('No events match current filters')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Open workspace' }));
     expect(onOpenInvestigation).toHaveBeenCalled();
+  });
+
+  it('renders understandable loading and error states across screens without inventing metrics', () => {
+    const { rerender } = render(
+      <DashboardScreen
+        status="loading"
+        overview={previewDashboard}
+        recentEvents={[]}
+        recentExecutions={[]}
+        onOpenInvestigation={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('dashboard-loading')).toBeInTheDocument();
+
+    rerender(
+      <DashboardScreen
+        status="error"
+        errorMessage="API timeout on /dashboard/overview"
+        overview={previewDashboard}
+        recentEvents={[]}
+        recentExecutions={[]}
+        onOpenInvestigation={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('API timeout on /dashboard/overview');
   });
 
   it('renders Deception Environment with synthetic assets, decoys, relationships and firewall state', () => {
@@ -92,7 +141,10 @@ describe('Remaining P0 screens', () => {
     expect(onSelectEvidence).toHaveBeenCalledWith('evt_01JQ8K3M4N5P6R7S8T9V0W1X2G');
   });
 
-  it('renders Intelligence & Reporting with grounded evidence distinctions and correlation quality', () => {
+  it('renders Intelligence & Reporting with grounded evidence, event provenance, graph links, and verified actions', async () => {
+    const user = userEvent.setup();
+    const onSelectEvent = vi.fn();
+
     render(
       <ReportsScreen
         investigation={previewInvestigation}
@@ -103,8 +155,10 @@ describe('Remaining P0 screens', () => {
         sensors={previewDashboard.sensors}
         risk={previewRisk}
         enrichment={previewEnrichment}
+        executions={previewExecutions}
         quarantinedCount={1}
         isSyntheticPreview
+        onSelectEvent={onSelectEvent}
       />,
     );
 
@@ -114,8 +168,25 @@ describe('Remaining P0 screens', () => {
       1,
     );
     expect(within(screenEl).getByText(/Context · MISP enrichment/i)).toBeInTheDocument();
-    expect(within(screenEl).getByText(/Correlation quality/i)).toBeInTheDocument();
+    expect(
+      within(screenEl).getByText(/Timeline of relevant events & provenance/i),
+    ).toBeInTheDocument();
+    expect(
+      within(screenEl).getByText(/Correlation quality & graph relationships/i),
+    ).toBeInTheDocument();
+    expect(
+      within(screenEl).getByText(/Entity, sensor & controller relationships/i),
+    ).toBeInTheDocument();
+    expect(within(screenEl).getByText(/Actions & verification status/i)).toBeInTheDocument();
+    expect(within(screenEl).getByText('Verified success')).toBeInTheDocument();
+    expect(within(screenEl).getByText('Rejected')).toBeInTheDocument();
     expect(within(screenEl).getByText(/Quarantined inputs:/i)).toBeInTheDocument();
+
+    const timelineTable = within(screenEl).getByRole('table');
+    await user.click(
+      within(timelineTable).getByRole('button', { name: 'evt_01JQ8K3M4N5P6R7S8T9V0W1X2A' }),
+    );
+    expect(onSelectEvent).toHaveBeenCalledWith('evt_01JQ8K3M4N5P6R7S8T9V0W1X2A');
   });
 });
 

@@ -87,6 +87,8 @@ describe('InvestigationWorkspace', () => {
     );
 
     const detailsPanel = screen.getByRole('region', { name: 'Evidence details' });
+    expect(within(detailsPanel).getByTestId('process-details')).toHaveTextContent('curl');
+    expect(within(detailsPanel).getByTestId('process-details')).toHaveTextContent('/usr/bin/curl');
     expect(within(detailsPanel).getByTestId('provenance-block')).toHaveTextContent(
       'network_attempts.jsonl',
     );
@@ -236,6 +238,48 @@ describe('InvestigationWorkspace', () => {
       within(outline).getByRole('button', { name: /^Isolate decoy on high risk egress$/i }),
     );
     expect(onSelectNode).toHaveBeenCalledWith('pol_01JQ8K3M4N5P6R7S8T9V0W1P01');
+  });
+
+  it('displays sensor rule tags safely for Falco/Suricata telemetry without altering evidence kind', () => {
+    const falcoEvent = {
+      ...previewEvents[0],
+      id: 'evt_falco_tags_01',
+      source: { sensor: 'falco' as const, sensorId: 'fl-01' },
+      eventType: 'runtime_alert' as const,
+      rule: {
+        name: 'PHANTOM Sensitive Host Path Access from Container',
+        severity: 'Warning',
+      },
+      process: {
+        pid: 18499,
+        name: 'cat',
+        exe: '/usr/bin/cat',
+        cmdline: 'cat /etc/shadow',
+        containerId: '8f3c2a1b4e5d',
+      },
+      data: {
+        container_name: 'comm-agent',
+        tags: ['phantom', 'credential_access', 'T1003'],
+      },
+    };
+
+    render(
+      <InvestigationWorkspace
+        status="ready"
+        investigation={previewInvestigation}
+        events={[falcoEvent]}
+        graph={{ nodes: [], edges: [] }}
+        sensors={[{ sensorId: 'fl-01', sensor: 'falco', status: 'ok' }]}
+        selectedEventId="evt_falco_tags_01"
+        onSelectEvent={vi.fn()}
+        onSelectEdge={vi.fn()}
+      />,
+    );
+
+    const detailsPanel = screen.getByRole('region', { name: 'Evidence details' });
+    expect(within(detailsPanel).getByTestId('sensor-rule-tags')).toHaveTextContent('T1003');
+    expect(within(detailsPanel).getByTestId('process-details')).toHaveTextContent('comm-agent');
+    expect(within(detailsPanel).getByText('Warning')).toBeInTheDocument();
   });
 });
 

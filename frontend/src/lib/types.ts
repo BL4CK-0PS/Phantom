@@ -345,3 +345,5 @@ export interface InvestigationGraph {
   nodes: GraphNodeModel[];
   edges: GraphEdgeModel[];
 }
+
+export type ScreenStatus = 'ready' | 'loading' | 'error';

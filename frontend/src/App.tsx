@@ -18,6 +18,7 @@ import {
   previewFirewallStates,
   previewGraph,
   previewInvestigation,
+  previewInvestigations,
   previewPolicies,
   previewReportSummary,
   previewRisk,
@@ -48,7 +49,7 @@ function App() {
 
   return (
     <div className="bg-surface text-text flex min-h-screen flex-col">
-      <header className="border-border-subtle bg-surface-raised border-b">
+      <header className="no-print border-border-subtle bg-surface-raised border-b">
         <div className="mx-auto flex w-full max-w-[110rem] flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
           <div className="flex items-baseline gap-2">
             <span className="text-base font-semibold tracking-tight">Phantom</span>
@@ -93,12 +94,13 @@ function App() {
         </div>
       </header>
 
-      <main className="mx-auto flex min-h-0 w-full max-w-[110rem] flex-1 flex-col px-3 py-3">
+      <main className="mx-auto flex min-h-0 w-full max-w-[110rem] min-w-0 flex-1 flex-col px-3 py-3">
         {selection.view === 'gallery' ? (
           <ComponentGallery />
         ) : selection.view === 'dashboard' ? (
           <DashboardScreen
             overview={previewDashboard}
+            investigations={previewInvestigations}
             recentEvents={previewEvents}
             recentExecutions={previewExecutions}
             isSyntheticPreview
@@ -113,6 +115,7 @@ function App() {
             blockedEvents={previewBlockedEvents}
             isSyntheticPreview
             onSelectEvent={selectEvent}
+            onNavigate={(view) => showView(view)}
           />
         ) : selection.view === 'controller' ? (
           <ControllerScreen
@@ -121,6 +124,7 @@ function App() {
             auditRecords={previewAuditRecords}
             isSyntheticPreview
             onSelectEvidence={selectEvent}
+            onNavigate={(view) => showView(view)}
           />
         ) : selection.view === 'reports' ? (
           <ReportsScreen
@@ -132,9 +136,13 @@ function App() {
             sensors={previewDashboard.sensors}
             risk={previewRisk}
             enrichment={previewEnrichment}
+            executions={previewExecutions.filter(
+              (exec) => exec.investigationId === previewInvestigation.id,
+            )}
             quarantinedCount={previewDashboard.quarantinedLast24h}
             isSyntheticPreview
             onSelectEvent={selectEvent}
+            onNavigate={(view) => showView(view)}
           />
         ) : (
           <InvestigationPreview
@@ -143,11 +151,12 @@ function App() {
             onSelectNode={selectNode}
             onSelectEdge={selectEdge}
             onClearSelection={clearSelection}
+            onOpenReports={() => showView('reports')}
           />
         )}
       </main>
 
-      <footer className="border-border-subtle border-t px-3 py-1.5">
+      <footer className="no-print border-border-subtle border-t px-3 py-1.5">
         <p className="text-text-muted mx-auto w-full max-w-[110rem] text-[0.6875rem]">
           Preview build · synthetic fixture data, no API connected. Not operational evidence.
         </p>

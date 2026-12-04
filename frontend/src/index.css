@@ -538,3 +538,14 @@
     stroke-width: 2.5;
   }
 }
+
+@media print {
+  body {
+    background: #ffffff;
+    color: #0d1726;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

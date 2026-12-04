@@ -15,6 +15,7 @@ export interface InvestigationPreviewProps {
   onSelectNode: (nodeId: string) => void;
   onSelectEdge: (edgeId: string) => void;
   onClearSelection: () => void;
+  onOpenReports?: () => void;
 }
 
 /**
@@ -29,6 +30,7 @@ export function InvestigationPreview({
   onSelectNode,
   onSelectEdge,
   onClearSelection,
+  onOpenReports,
 }: InvestigationPreviewProps) {
   const selectedEventId = selection.eventId;
 
@@ -49,6 +51,7 @@ export function InvestigationPreview({
         onSelectNode={onSelectNode}
         onSelectEdge={onSelectEdge}
         onClearSelection={onClearSelection}
+        onOpenReports={onOpenReports}
       />
     </div>
   );

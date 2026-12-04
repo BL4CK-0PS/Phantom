@@ -97,6 +97,15 @@ export function EvidenceDetails({
     (candidate) => candidate.source === event.id || candidate.target === event.id,
   );
   const flags = qualityFlagItems(event.quality);
+  const tags = Array.isArray(event.data.tags)
+    ? event.data.tags.filter((item): item is string => typeof item === 'string' && item.length > 0)
+    : [];
+  const containerName =
+    typeof event.data.container_name === 'string'
+      ? event.data.container_name
+      : typeof event.data.containerName === 'string'
+        ? event.data.containerName
+        : undefined;
 
   return (
     <div className="flex flex-col gap-4">
@@ -139,11 +148,82 @@ export function EvidenceDetails({
             {event.rule.id ? (
               <span className="text-text-muted font-mono"> ({event.rule.id})</span>
             ) : null}
+            {event.rule.severity ? (
+              <span className="border-border-subtle ml-2 rounded border px-1.5 py-0.5 font-mono text-[0.6875rem]">
+                {event.rule.severity}
+              </span>
+            ) : null}
           </p>
           <p className="text-text-muted mt-1 text-[0.6875rem]">
-            The rule name is the rule author's interpretation. The underlying observation stays
+            The rule name is the rule author&apos;s interpretation. The underlying observation stays
             observed evidence.
           </p>
+        </div>
+      ) : null}
+
+      {tags.length > 0 ? (
+        <div data-testid="sensor-rule-tags">
+          <h3 className="text-text-muted mb-1 text-xs font-semibold tracking-wide uppercase">
+            Sensor &amp; rule tags
+          </h3>
+          <ul className="flex flex-wrap gap-1.5">
+            {tags.map((tag) => (
+              <li
+                key={tag}
+                className="border-border-subtle bg-surface-inset rounded border px-1.5 py-0.5 font-mono text-[0.6875rem]"
+              >
+                {tag}
+              </li>
+            ))}
+          </ul>
+          <p className="text-text-muted mt-1 text-[0.6875rem]">
+            Attached by sensor rule metadata — not independent confirmation.
+          </p>
+        </div>
+      ) : null}
+
+      {event.process ? (
+        <div data-testid="process-details">
+          <h3 className="text-text-muted mb-1 text-xs font-semibold tracking-wide uppercase">
+            Process &amp; container
+          </h3>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+            {event.process.name ? (
+              <>
+                <dt className="text-text-muted">Process</dt>
+                <dd className="font-mono">{event.process.name}</dd>
+              </>
+            ) : null}
+            {event.process.pid === undefined ? null : (
+              <>
+                <dt className="text-text-muted">PID</dt>
+                <dd className="font-mono tabular-nums">{event.process.pid}</dd>
+              </>
+            )}
+            {event.process.exe ? (
+              <>
+                <dt className="text-text-muted">Executable</dt>
+                <dd className="font-mono break-all">{event.process.exe}</dd>
+              </>
+            ) : null}
+            {event.process.cmdline ? (
+              <>
+                <dt className="text-text-muted">Command line</dt>
+                <dd className="bg-surface-inset rounded px-2 py-1">
+                  <CommandText text={event.process.cmdline} />
+                </dd>
+              </>
+            ) : null}
+            {event.process.containerId || containerName ? (
+              <>
+                <dt className="text-text-muted">Container</dt>
+                <dd className="font-mono break-all">
+                  {containerName ? `${containerName} ` : ''}
+                  {event.process.containerId ? `(${event.process.containerId})` : ''}
+                </dd>
+              </>
+            ) : null}
+          </dl>
         </div>
       ) : null}
 
@@ -200,6 +280,18 @@ export function EvidenceDetails({
           sourceFile={event.provenance.sourceFile}
           sourceOffset={event.provenance.sourceOffset}
         />
+        <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+          <dt className="text-text-muted">Source time</dt>
+          <dd className="font-mono break-all">{event.sourceTimeRaw}</dd>
+          <dt className="text-text-muted">Ingested at</dt>
+          <dd className="font-mono">{formatDateTime(event.ingestedAt)}</dd>
+          {event.provenance.dedupKey ? (
+            <>
+              <dt className="text-text-muted">Dedup key</dt>
+              <dd className="font-mono text-[0.6875rem] break-all">{event.provenance.dedupKey}</dd>
+            </>
+          ) : null}
+        </dl>
       </div>
 
       {relatedLinks.length > 0 ? (

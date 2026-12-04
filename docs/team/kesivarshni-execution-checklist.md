@@ -33,16 +33,16 @@ Mark `[x]` strictly for verified completions and `[ ]` for pending or blocked it
 
 ## 3. P3 — Demo Polish
 
-- [ ] Review MITRE ATT&CK tag rendering (`data.tags` from Falco/Suricata/BlackSpider) and provenance display on the Investigation Workspace UI.
-- [ ] Finalize report layout and executive summary view for exported investigation reports.
-- [ ] Finalize metrics view (sensor health timeline, ingestion throughput, risk vs. confidence separation without merged gauges).
-- [ ] Verify light/dark theme contrast, responsive layout, and keyboard/screen-reader accessibility across all P3 additions.
+- [x] **[Implemented and tested]** Review MITRE ATT&CK / sensor rule tag rendering (`data.tags` from Falco/Suricata/BlackSpider), `event.process`, and full timestamp provenance (`sourceTimeRaw`, `ingestedAt`, `dedupKey`) in [EvidenceDetails.tsx](../../frontend/src/features/investigation/EvidenceDetails.tsx) and [InvestigationWorkspace.tsx](../../frontend/src/features/investigation/InvestigationWorkspace.tsx).
+- [x] **[Implemented and tested]** Finalize report layout and executive summary view in [ReportsScreen.tsx](../../frontend/src/features/reports/ReportsScreen.tsx) (epistemic composition strip, separated Risk & Confidence, chronological event provenance table, correlation & structural graph relationships, controller action verification status, JSON export & print view). **Note:** Server-side `GET /api/v1/reports` remains `501 not_implemented` (**Blocked** on backend endpoint; reports are synthesized client-side from API/fixture state).
+- [x] **[Implemented and tested]** Finalize dashboard metrics view in [DashboardScreen.tsx](../../frontend/src/features/dashboard/DashboardScreen.tsx) (total/open/closed investigation counts, sensor availability filters, loaded sample events by sensor & evidence type, separated risk vs. confidence distributions, filterable recent activity, loading/error states). Live lab telemetry wiring (`src/api/`) remains **[Not started / pending API integration]**.
+- [x] **[Implemented and tested]** Verify light/dark theme contrast (`npm run check:contrast`: 98/98 pairs pass), responsive mobile/desktop layout across all five screens (`Dashboard`, `Environment`, `Investigation`, `Controller`, `Reports`), keyboard navigation, and zero console errors in headless browser verification.
 
 ---
 
 ## 4. Final Integration & Presentation Preparation
 
-- [ ] Run the full end-to-end hackathon demo scenario on the lab VM (honeypot + non-honeypot container telemetry + cross-sensor correlation + controller verification + Falco `runtime_alert`).
-- [ ] Capture end-to-end UI walkthrough screenshots and verify DB-backed `PHANTOM_TEST_DATABASE_URL` test suite on Linux.
-- [ ] Record resource/latency benchmark measurements for the pitch deck (`docker stats --no-stream` / ingestion latency).
-- [ ] Finalize slide deck, live demo script, fallback recordings, and judge Q&A talking points covering evidence boundaries (`observed` / `inferred` / `predicted`) and sensor safety guarantees.
+- [ ] **[Not started — requires live lab VM]** Run the full end-to-end hackathon demo scenario on the lab VM (honeypot + non-honeypot container telemetry + cross-sensor correlation + controller verification + Falco `runtime_alert`).
+- [ ] **[Not started — requires PostgreSQL / live stack]** Capture end-to-end live-stack walkthrough screenshots and verify DB-backed `PHANTOM_TEST_DATABASE_URL` test suite on Linux.
+- [ ] **[Not started — requires live lab VM]** Record resource/latency benchmark measurements for the pitch deck (`docker stats --no-stream` / ingestion latency).
+- [ ] **[Not started]** Finalize slide deck, live demo script, fallback recordings, and judge Q&A talking points covering evidence boundaries (`observed` / `inferred` / `predicted`) and sensor safety guarantees.

@@ -37,6 +37,7 @@ export interface InvestigationWorkspaceProps {
   onSelectNode?: (nodeId: string) => void;
   onSelectEdge: (edgeId: string) => void;
   onClearSelection?: () => void;
+  onOpenReports?: () => void;
 }
 
 const EMPTY_GRAPH: InvestigationGraph = { nodes: [], edges: [] };
@@ -63,6 +64,7 @@ export function InvestigationWorkspace({
   onSelectNode,
   onSelectEdge,
   onClearSelection,
+  onOpenReports,
 }: InvestigationWorkspaceProps) {
   const loading = status === 'loading';
 
@@ -97,6 +99,15 @@ export function InvestigationWorkspace({
               <span className="text-text-muted">Status: </span>
               {investigation.status === 'open' ? 'Open' : 'Closed'}
             </span>
+          ) : null}
+          {onOpenReports && investigation ? (
+            <button
+              type="button"
+              className="border-border-subtle hover:border-border rounded border px-2 py-0.5 text-xs font-medium"
+              onClick={onOpenReports}
+            >
+              View report
+            </button>
           ) : null}
           {sensors.length > 0 ? (
             <ul className="flex flex-wrap gap-2" aria-label="Sensor health">

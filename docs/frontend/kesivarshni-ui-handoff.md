@@ -2,7 +2,7 @@
 
 **Owner:** Kesivarshni · **Consumer:** Amirtha · **References:** [UI design system](ui-design-system.md), [Frontend guide](frontend-guide.md), [API reference](../reference/api.md)
 
-This document describes the completed P0 UI design tokens, themes, stateless components, five-screen wireframes, and integration points for wiring `src/api/` to `phantom-api`.
+This document describes the completed P0–P3 UI design tokens, themes, stateless components, five-screen wireframes/polish, and integration points for wiring `src/api/` to `phantom-api`.
 
 ---
 
@@ -91,11 +91,11 @@ Current URL view switching is managed by `useWorkspaceSelection.ts` (`?view=<nam
 
 ---
 
-## 6. Integration Instructions for Amirtha
+## 6. Screen Props & Integration Instructions for Amirtha
 
 1. **Create `src/api/` client & TanStack Query hooks** matching `crates/phantom-api-contracts/src/dto.rs` (remember `credentials: 'include'` and `x-phantom-csrf: 1` on every `POST`).
 2. **Translate snake_case DTOs to `src/lib/types.ts` camelCase view models inside `src/api/`:**
-   - Do not modify component props or CSS tokens when wiring live data; pass mapped props directly to `DashboardScreen`, `InvestigationWorkspace`, `EnvironmentScreen`, `ControllerScreen`, and `ReportsScreen`.
+   - Pass mapped props and `status?: 'ready' | 'loading' | 'error'` / `errorMessage` directly to `DashboardScreen` (optionally passing full `investigations?: InvestigationSummaryItem[]` alongside `overview`), `InvestigationWorkspace`, `EnvironmentScreen`, `ControllerScreen`, and `ReportsScreen` (optionally passing scoped `executions?: PolicyExecutionItem[]` for action verification reporting).
    - Map `RiskAssessment` (`crates/phantom-domain/src/risk.rs`): `contributions[].rule_id` → `ruleId`, `description` → `rule`, `event_ids` → `evidenceIds`, `confidence_tier` → `confidenceTier`, `confidence_factors` → `confidenceFactors`, `rules_version` → `rulesVersion`.
    - Map `SensorSummary` / `SensorHealthRecord` (`dto.rs`) `status` (`ok | degraded | down | unknown`) directly into `SensorHealthChip`.
    - Map `PolicyExecution` (`policy.rs`) `status` (`pending | rejected | executing | success | failed | uncertain`) directly into `ActionStatus`.
@@ -105,7 +105,7 @@ Current URL view switching is managed by `useWorkspaceSelection.ts` (`?view=<nam
 
 ## 7. Known Limitations & Dependencies
 
-- **Fixture-backed screens:** All five screens currently display clearly labeled synthetic preview fixtures (`src/features/investigation/__fixtures__/previewScenario.ts` and `src/features/preview/previewScreens.ts`) until `src/api/` and `phantom-api` integration is wired.
-- **Backend `/reports` endpoint:** Per [API reference](../reference/api.md), `GET /api/v1/reports` currently returns `501 not_implemented`; `ReportsScreen` renders the P0 wireframe structure against investigation/sensor/risk/correlation fixtures.
+- **Fixture-backed preview shells:** All five screens currently display explicitly labeled synthetic preview fixtures (`src/features/investigation/__fixtures__/previewScenario.ts` and `src/features/preview/previewScreens.ts`) until `src/api/` and `phantom-api` integration is wired.
+- **Backend `/reports` endpoint:** Per [API reference](../reference/api.md), `GET /api/v1/reports` currently returns `501 not_implemented`; `ReportsScreen` synthesizes reports client-side (with JSON export and print styling) from investigation, event provenance, graph, risk/confidence, controller execution, and sensor health props.
 - **Graph node timestamps:** `GraphNode` in `crates/phantom-correlation/src/graph.rs` currently omits `timestamp`; `mapping.ts` handles missing `timestamp` by falling back to deterministic `id` ordering.
-- **Host lint blocker:** `npm run lint` (`oxlint`) fails on Windows hosts where Application Control blocks `frontend/node_modules/@oxlint/binding-win32-x64-msvc/oxlint.win32-x64-msvc.node`.
+- **Live lab VM validation:** Runtime checks against `osqueryd`, `falco`, `zeek`, `sysmon`, and `PHANTOM_TEST_DATABASE_URL` PostgreSQL tests remain pending Linux lab VM / database deployment.

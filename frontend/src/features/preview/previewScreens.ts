@@ -11,6 +11,7 @@ import type {
   AuditRecordItem,
   DashboardOverviewData,
   FirewallStateItem,
+  InvestigationSummaryItem,
   PhantomEvent,
   PolicyExecutionItem,
   PolicyItem,
@@ -40,9 +41,29 @@ export const previewDashboard: DashboardOverviewData = {
       sensorId: 'wz-01',
       sensor: 'wazuh',
       status: 'unknown',
-      instanceName: 'wazuh on lab-gw',
+      instanceName: 'wazuh on lab-gw (awaiting live telemetry)',
       adapterVersion: '0.1.0',
-      lastHealthAt: '2026-12-04T06:01:00.000Z',
+    },
+    {
+      sensorId: 'oq-01',
+      sensor: 'osquery',
+      status: 'unknown',
+      instanceName: 'osquery on lab-vm-01 (awaiting live telemetry)',
+      adapterVersion: '0.1.0',
+    },
+    {
+      sensorId: 'fl-01',
+      sensor: 'falco',
+      status: 'unknown',
+      instanceName: 'falco on lab-vm-01 (awaiting live telemetry)',
+      adapterVersion: '0.1.0',
+    },
+    {
+      sensorId: 'sm-01',
+      sensor: 'sysmon',
+      status: 'unknown',
+      instanceName: 'sysmon on lab-vm-01 (awaiting live telemetry)',
+      adapterVersion: '0.1.0',
     },
   ],
   activeInvestigations: [
@@ -60,6 +81,22 @@ export const previewDashboard: DashboardOverviewData = {
     },
   ],
 };
+
+export const previewInvestigations: InvestigationSummaryItem[] = [
+  ...previewDashboard.activeInvestigations,
+  {
+    id: 'inv_01JQ8K1A2B3C4D5E6F7G8H9J01',
+    title: 'Closed brute-force probe in SSH decoy (resolved preview case)',
+    status: 'closed',
+    preserved: false,
+    createdAt: '2026-12-03T18:10:00.000Z',
+    updatedAt: '2026-12-03T18:24:00.000Z',
+    eventCount: 4,
+    riskScore: 44,
+    riskLevel: 'medium',
+    confidence: 0.88,
+  },
+];
 
 export const previewAssets: AssetItem[] = [
   {
