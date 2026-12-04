@@ -11,6 +11,9 @@ SCRIPT = os.path.join(HERE, "..", "deploy", "render_config.py")
 GOOD = {
     "ARKIME_SEARCH_URL": "http://127.0.0.1:9200",
     "ARKIME_INTERFACE": "br-honeynet",
+    "ARKIME_CAPTURE_NET": "172.30.99.0/24",
+    "ARKIME_MAX_FILE_SIZE_G": "2",
+    "ARKIME_ROTATE_INDEX": "daily",
     "ARKIME_PCAP_DIR": "/opt/arkime/raw",
     "ARKIME_FREE_SPACE": "10%",
     "ARKIME_VIEW_HOST": "192.0.2.20",
@@ -36,6 +39,9 @@ class Render(unittest.TestCase):
         text = open(self.out).read()
         self.assertIn("interface=br-honeynet", text)
         self.assertIn("viewHost=192.0.2.20", text)
+        self.assertIn("bpf=net 172.30.99.0/24", text)
+        self.assertIn("authMode=digest", text)
+        self.assertNotIn("authMode=anonymous", text)
         self.assertNotIn("${", text)
 
     def test_missing_value_writes_nothing(self):
@@ -53,6 +59,9 @@ class Render(unittest.TestCase):
             "ARKIME_INTERFACE": ("eth0;id", "interface"),
             "ARKIME_PCAP_DIR": ("raw", "absolute"),
             "ARKIME_FREE_SPACE": ("0", "GB"),
+            "ARKIME_CAPTURE_NET": ("0.0.0.0/0", "wider than /8"),
+            "ARKIME_MAX_FILE_SIZE_G": ("0", "1 to 100"),
+            "ARKIME_ROTATE_INDEX": ("never", "hourly, daily"),
             "ARKIME_PASSWORD_SECRET": ("changeme-changeme", "placeholder"),
         }
         for key, (value, msg) in cases.items():

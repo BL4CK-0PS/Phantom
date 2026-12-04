@@ -15,7 +15,9 @@ use std::sync::{Arc, Mutex};
 use chrono::{DateTime, Duration, Utc};
 use phantom_arkime::{ArkimeConfig, pcap_ref_for_event};
 use phantom_domain::CanonicalEvent;
-use phantom_misp::{Indicator, IndicatorType, LookupResult, MispClient, MispError, Transport};
+use phantom_misp::{
+    Indicator, IndicatorType, LookupResult, LookupScope, MispClient, MispError, Transport,
+};
 use phantom_storage::PgPool;
 use phantom_storage::events::{self, NewEnrichment};
 use serde_json::Value;
@@ -46,6 +48,8 @@ type Keyset = Option<(DateTime<Utc>, String)>;
 #[derive(Default)]
 pub struct IntelState {
     misp: Option<Arc<dyn Enricher>>,
+    /// What may be sent to MISP (lab-internal indicators never are).
+    scope: LookupScope,
     arkime: Option<ArkimeConfig>,
     misp_cursor: Mutex<Keyset>,
     arkime_cursor: Mutex<Keyset>,
@@ -59,6 +63,12 @@ impl IntelState {
             arkime,
             ..Default::default()
         }
+    }
+
+    /// Adds the lab's own networks and domain suffixes to the built-in exclusions.
+    pub fn with_scope(mut self, scope: LookupScope) -> Self {
+        self.scope = scope;
+        self
     }
 
     /// From the environment. Unset = disabled. Set but invalid = error (refuse to start).
@@ -76,7 +86,8 @@ impl IntelState {
             Err(_) => None,
             Ok(_) => Some(ArkimeConfig::from_env().map_err(|e| format!("Arkime: {e}"))?),
         };
-        Ok(Self::new(misp, arkime))
+        let scope = LookupScope::from_env().map_err(|e| format!("MISP: {e}"))?;
+        Ok(Self::new(misp, arkime).with_scope(scope))
     }
 
     pub fn misp_enabled(&self) -> bool {
@@ -103,37 +114,23 @@ fn set<T>(m: &Mutex<T>, v: T) {
 }
 
 /// Public addresses only: lab-internal and special-purpose addresses are not
-/// threat intelligence and would only leak lab layout into lookups.
+/// threat intelligence and would only leak lab layout into lookups. The lab's own
+/// public ranges are excluded too when listed in `PHANTOM_MISP_INTERNAL_CIDRS`.
 pub fn is_lookup_worthy(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v) => {
-            !(v.is_private()
-                || v.is_loopback()
-                || v.is_link_local()
-                || v.is_unspecified()
-                || v.is_multicast()
-                || v.is_broadcast())
-        }
-        IpAddr::V6(v) => {
-            let seg0 = v.segments()[0];
-            let unique_local = (seg0 & 0xfe00) == 0xfc00;
-            let link_local = (seg0 & 0xffc0) == 0xfe80;
-            !(v.is_loopback()
-                || v.is_unspecified()
-                || v.is_multicast()
-                || unique_local
-                || link_local)
-                && v.to_ipv4_mapped()
-                    .is_none_or(|m| is_lookup_worthy(IpAddr::V4(m)))
-        }
-    }
+    phantom_misp::scope::is_public_ip(ip)
+}
+
+/// Indicators worth looking up for one event under the built-in scope.
+pub fn indicators(e: &CanonicalEvent) -> Vec<Indicator> {
+    indicators_in(e, &LookupScope::default())
 }
 
 /// Indicators worth looking up for one event, de-duplicated, at most a few.
-pub fn indicators(e: &CanonicalEvent) -> Vec<Indicator> {
+/// Anything `scope` does not allow is dropped here, before a request exists.
+pub fn indicators_in(e: &CanonicalEvent, scope: &LookupScope) -> Vec<Indicator> {
     let mut out: Vec<Indicator> = Vec::new();
     let mut push = |i: Indicator| {
-        if !out.contains(&i) && out.len() < INDICATORS_PER_EVENT {
+        if scope.allows(&i) && !out.contains(&i) && out.len() < INDICATORS_PER_EVENT {
             out.push(i);
         }
     };
@@ -180,6 +177,24 @@ pub fn indicators(e: &CanonicalEvent) -> Vec<Indicator> {
             push(i);
         }
     }
+    // File-integrity changes: the new content's hash (strongest available only,
+    // one lookup per file). Wazuh's syscheck block is kept verbatim in data.
+    if let Some(sc) = e.data.get("syscheck") {
+        for (field, kind) in [
+            ("sha256_after", IndicatorType::Sha256),
+            ("sha1_after", IndicatorType::Sha1),
+            ("md5_after", IndicatorType::Md5),
+        ] {
+            if let Some(Ok(i)) = sc
+                .get(field)
+                .and_then(Value::as_str)
+                .map(|h| Indicator::new(kind, h))
+            {
+                push(i);
+                break;
+            }
+        }
+    }
     out
 }
 
@@ -201,7 +216,7 @@ pub async fn enrich(
             .await?;
     let (mut written, mut lookups) = (0usize, 0usize);
     for e in &batch {
-        for ind in indicators(e) {
+        for ind in indicators_in(e, &state.scope) {
             if lookups >= LOOKUPS_PER_TICK {
                 return Ok(written); // cursor not advanced past `e`: resume here next tick
             }

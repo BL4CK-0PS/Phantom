@@ -82,11 +82,28 @@ Block lines carry the prefix `[UFW BLOCK]`. On Ubuntu they go to the kernel log 
 
 The controller applies only predefined, versioned profiles from `firewall_profiles` (architecture §11.4): `baseline`, `isolate-host`, `expose-decoy`.
 
-- **VM lab hosts:** the executor renders the profile into `ufw` invocations as argument arrays, never as a shell string.
-- **Container lab hosts:** the executor rebuilds only its own `PHANTOM_PROFILE` chain in `DOCKER-USER`. It never touches `BS_EGRESS_*`, `PHANTOM_DOCKER_IN` or UFW's chains.
+- **VM lab hosts:** not implemented. The executor refuses `vm` targets until a remote-execution contract exists (decision D4).
+- **Container lab hosts:** the executor rebuilds only its own `PHANTOM_PROFILE` chain in `DOCKER-USER`. It never touches `BS_EGRESS_*`, `PHANTOM_DOCKER_IN` or UFW's chains, and it places its `DOCKER-USER` hook **after** BlackSpider's egress hook, so BlackSpider still sees and logs decoy egress (`BLACKSPIDER_EGRESS_DROP`) even while a profile drops it.
 - **Addresses** come from the `assets` table, never from telemetry, and must belong to a synthetic asset.
 - **Every profile** keeps the sensor telemetry path open.
 - **Verification:** read the rules back (`ufw status numbered` or `iptables -S PHANTOM_PROFILE`), compare them with the profile, and confirm with osquery's `iptables` table ([osquery](osquery.md)). A mismatch is `failed` or `uncertain`.
+
+### The three profiles
+
+Defined in `sensors/ufw/profiles/firewall-executor.example.json` (details and guarantees in `sensors/ufw/profiles/README.md`):
+
+| Profile | Effect on a container decoy |
+|---|---|
+| `baseline` | Inbound only to the decoy service; other inbound dropped; outbound left to BlackSpider |
+| `isolate-host` | All inbound and outbound dropped, except the telemetry paths |
+| `expose-decoy` | `baseline` plus one more decoy port. That port must also be published by the decoy and listed in `DECOY_EXTRA_PORTS`; a profile can only open what the perimeter permits |
+
+Every apply is idempotent (re-applying the profile in force changes nothing), reads the new rules back **before** removing the previous ones, and restores the previous profile exactly if the read-back does not match. Check a profile file offline, without running iptables:
+
+```bash
+cargo run -q -p phantom-firewall-executor --bin phantom-firewall-profiles -- validate /etc/phantom/firewall-executor.json
+cargo run -q -p phantom-firewall-executor --bin phantom-firewall-profiles -- plan /etc/phantom/firewall-executor.json ast_decoy_ssh isolate-host 1
+```
 
 ## Tests
 
@@ -98,4 +115,14 @@ Run the network tests in [testing](../operations/testing.md#isolation-tests) fro
 - Lockout protection reads live SSH sessions with `ss` (not only `SSH_CONNECTION`, which `sudo` strips) and refuses if any peer is outside `ADMIN_IP`, if `ss` is unavailable, or if `sshd` listens on a port other than `ADMIN_SSH_PORT`.
 - Rollback recognises the admin rule by exact comparison with the rule saved in the backup.
 - Firewall profiles for the controller: `crates/phantom-firewall-executor` (proposed contract; see docs/implementation/dharshan-final-verification-report.md §6 D4). Profiles can only restrict (no ACCEPT) and always exempt the telemetry path.
-- Tests: `sensors/ufw/tests/run-offline-tests.sh`, `run-isolated-netns-test.sh`, `run-executor-netns-test.sh` (container network namespaces only).
+- `DECOY_EXTRA_PORTS` (optional): extra published decoy ports allowed from `SIM_NET` only; admin, API, decoy and Wazuh ports are refused.
+- Tests: `sensors/ufw/tests/run-offline-tests.sh` (54), `run-isolated-netns-test.sh` (40, builds its image only if missing), `run-executor-netns-test.sh` (executor and the three shipped profiles on real iptables). All run in container network namespaces only; none touches the host firewall.
+
+### Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| `verify` fails `PHANTOM_DOCKER_IN` after a reboot | `systemctl status phantom-docker-in`; it must run after Docker (`sensors/ufw/systemd/`) |
+| Executor verification: "evaluated before BlackSpider's egress chain" | BlackSpider was re-applied with `-A`; re-apply the profile (the executor moves its hook) |
+| Executor refuses a profile the policy names | The worker logs a startup warning for every approved `firewall_profiles` row missing from the executor file (decision D5) |
+| `apply` refuses with "live SSH peers outside ADMIN_IP" | Connect from `ADMIN_IP`, or fix `ADMIN_IP`; the guard prevents lockout |

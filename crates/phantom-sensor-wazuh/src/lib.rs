@@ -16,6 +16,10 @@
 //! so it cannot be placed reliably: the event keeps the manager time, says so in
 //! `data.time_basis`, and carries the quality flag `timestamp_basis`.
 //!
+//! **One ingestion path.** Alerts in the `suricata` or `sysmon` rule groups, or
+//! read from `eve.json` or a Sysmon channel, are quarantined: those sensors have
+//! their own adapters.
+//!
 //! **Firewall-log ownership (open team decision, architecture §19 item 11).**
 //! Lines carrying `BLACKSPIDER_EGRESS_DROP` are quarantined here (raw kept,
 //! re-processable) so they can never be stored twice.
@@ -94,6 +98,34 @@ fn event_time(
     ))
 }
 
+/// Rule groups of sensors that have their own adapter. Wazuh must not be a
+/// second ingestion path for them (architecture §5.2.2, docs/sensors/wazuh.md).
+pub const FOREIGN_SENSOR_GROUPS: [&str; 2] = ["suricata", "sysmon"];
+
+/// Why an alert belongs to another sensor's ingestion path, if it does.
+///
+/// The agent configuration must not collect these sources at all
+/// (`check_ossec_conf.py` enforces that); this is the second line of defence, so
+/// a misconfigured agent produces quarantined raw records instead of duplicates.
+fn foreign_sensor(groups: &[String], location: Option<&str>) -> Option<String> {
+    if let Some(g) = groups.iter().find(|g| {
+        FOREIGN_SENSOR_GROUPS
+            .iter()
+            .any(|f| g.eq_ignore_ascii_case(f))
+    }) {
+        return Some(format!(
+            "Wazuh alert in rule group {g:?}: that sensor has its own adapter; Wazuh must not forward it (one ingestion path per record)"
+        ));
+    }
+    let loc = location?.to_ascii_lowercase();
+    if loc.ends_with("eve.json") || loc.contains("sysmon") {
+        return Some(format!(
+            "Wazuh alert read from {loc:?}: Suricata and Sysmon have their own adapters; remove that <localfile> from the agent"
+        ));
+    }
+    None
+}
+
 impl Adapter for WazuhAdapter {
     fn sensor(&self) -> SensorKind {
         SensorKind::Wazuh
@@ -124,6 +156,10 @@ impl Adapter for WazuhAdapter {
             return Err(NormalizeError::Unsupported(format!(
                 "{BLACKSPIDER_EGRESS_PREFIX} line: firewall-log ownership not decided (architecture §19 item 11)"
             )));
+        }
+
+        if let Some(reason) = foreign_sensor(&groups, opt_str(alert, "location")?) {
+            return Err(NormalizeError::Unsupported(reason));
         }
 
         let is_fim = groups.iter().any(|g| g == "syscheck");

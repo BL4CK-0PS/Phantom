@@ -346,12 +346,12 @@ fn osquery_source_builds_and_processes_fixtures_without_affecting_other_sources(
         .collect();
     assert_eq!(dup_lines.len(), 2);
     let phantom_ingestion::LineOutcome::Accepted { events: e1, .. } =
-        phantom_ingestion::process_line(sources[1].adapter.as_ref(), "osquery-01", "osqueryd.results.log", &dup_lines[0])
+        phantom_ingestion::process_line(sources[1].adapter.as_ref(), "osquery-01", "osqueryd.results.log", &tail_line(&dup_lines[0]))
     else {
         panic!("expected accepted");
     };
     let phantom_ingestion::LineOutcome::Accepted { events: e2, .. } =
-        phantom_ingestion::process_line(sources[1].adapter.as_ref(), "osquery-01", "osqueryd.results.log", &dup_lines[1])
+        phantom_ingestion::process_line(sources[1].adapter.as_ref(), "osquery-01", "osqueryd.results.log", &tail_line(&dup_lines[1]))
     else {
         panic!("expected accepted");
     };
@@ -360,7 +360,12 @@ fn osquery_source_builds_and_processes_fixtures_without_affecting_other_sources(
     let unsup = fixture("osquery/iptables-unsupported.jsonl");
     let line = unsup.lines().find(|l| !l.trim().is_empty()).expect("line");
     assert!(matches!(
-        phantom_ingestion::process_line(sources[1].adapter.as_ref(), "osquery-01", "osqueryd.results.log", line),
+        phantom_ingestion::process_line(sources[1].adapter.as_ref(), "osquery-01", "osqueryd.results.log", &tail_line(line)),
         phantom_ingestion::LineOutcome::Quarantined { .. }
     ));
+}
+
+/// One fixture line as the tailer would deliver it (`process_line` takes a `TailLine`).
+fn tail_line(text: &str) -> phantom_ingestion::TailLine {
+    phantom_ingestion::TailLine { offset: 0, text: text.to_owned(), oversized: false }
 }

@@ -133,6 +133,7 @@ declare -A CFG=(
   [LAB_NET]=""
   [EXT_IF]=""
   [DECOY_PORT]=2222
+  [DECOY_EXTRA_PORTS]=""
   [API_PORT]=443
   [WAZUH_AGENT_PORTS]=1514:1515
   [HOST_ANALYST_PORTS]=""
@@ -195,6 +196,17 @@ config_problems() {
     is_port "${CFG[$k]}" || report "$k is not a port: ${CFG[$k]}"
   done
   is_port_or_range "${CFG[WAZUH_AGENT_PORTS]}" || report "WAZUH_AGENT_PORTS must be a port or a:b range"
+  # Extra published decoy ports, reachable from SIM_NET only (the expose-decoy
+  # firewall profile can only open what this perimeter already permits).
+  local wlo=${CFG[WAZUH_AGENT_PORTS]%%:*} whi=${CFG[WAZUH_AGENT_PORTS]##*:}
+  for entry in ${CFG[DECOY_EXTRA_PORTS]}; do
+    if ! is_port "$entry"; then
+      report "DECOY_EXTRA_PORTS entry is not a port: $entry"
+    elif [[ $entry == "${CFG[ADMIN_SSH_PORT]}" || $entry == "${CFG[API_PORT]}" || $entry == "${CFG[DECOY_PORT]}" ]] ||
+      { [[ $wlo =~ ^[0-9]+$ && $whi =~ ^[0-9]+$ ]] && (( 10#$entry >= 10#$wlo && 10#$entry <= 10#$whi )); }; then
+      report "DECOY_EXTRA_PORTS must not repeat the admin, API, decoy or Wazuh ports: $entry"
+    fi
+  done
 
   for entry in ${CFG[HOST_ANALYST_PORTS]}; do
     [[ $entry =~ ^([0-9]{1,5})/(tcp|udp)$ ]] && is_port "${BASH_REMATCH[1]}" ||
@@ -242,7 +254,12 @@ readonly LOG_PREFIX='[PHANTOM DOCKER BLOCK] '
 docker_chain_rules() {
   printf '%s\n' \
     "-m|conntrack|--ctstate|ESTABLISHED,RELATED|-j|RETURN" \
-    "-s|${CFG[SIM_NET]}|-p|tcp|-m|conntrack|--ctorigdstport|${CFG[DECOY_PORT]}|-j|RETURN" \
+    "-s|${CFG[SIM_NET]}|-p|tcp|-m|conntrack|--ctorigdstport|${CFG[DECOY_PORT]}|-j|RETURN"
+  local p
+  for p in ${CFG[DECOY_EXTRA_PORTS]}; do
+    printf '%s\n' "-s|${CFG[SIM_NET]}|-p|tcp|-m|conntrack|--ctorigdstport|$p|-j|RETURN"
+  done
+  printf '%s\n' \
     "-s|${CFG[ANALYST_NET]}|-p|tcp|-m|conntrack|--ctorigdstport|${CFG[API_PORT]}|-j|RETURN" \
     "-s|${CFG[LAB_NET]}|-p|tcp|-m|conntrack|--ctorigdstport|${CFG[WAZUH_AGENT_PORTS]}|-j|RETURN" \
     "-m|limit|--limit|10/min|-j|LOG|--log-prefix|$LOG_PREFIX" \

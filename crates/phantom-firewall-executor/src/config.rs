@@ -28,19 +28,21 @@ use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 use std::path::Path;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 pub const FORMAT_VERSION: u32 = 1;
 pub const ENV_CONFIG: &str = "PHANTOM_FIREWALL_EXECUTOR_CONFIG";
+/// The profiles architecture §21.2 requires (sensors/ufw/profiles/).
+pub const REQUIRED_PROFILES: [&str; 3] = ["baseline", "isolate-host", "expose-decoy"];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TargetKind {
     Container,
     Vm,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Proto {
     Tcp,
@@ -60,14 +62,14 @@ impl Proto {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Direction {
     Egress,
     Ingress,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RuleAction {
     Drop,
@@ -90,15 +92,15 @@ pub struct Asset {
     pub synthetic: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rule {
     pub direction: Direction,
     pub action: RuleAction,
     pub proto: Proto,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub peer: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub port: Option<u16>,
 }
 
@@ -188,6 +190,44 @@ impl ExecutorConfig {
             }
         }
         Ok(())
+    }
+
+    /// Required profile IDs (architecture §21.2) that this file does not define.
+    pub fn missing_required_profiles(&self) -> Vec<&'static str> {
+        REQUIRED_PROFILES
+            .iter()
+            .copied()
+            .filter(|id| !self.profiles.iter().any(|p| p.id == *id))
+            .collect()
+    }
+
+    /// Approved `(id, version)` pairs from `firewall_profiles` that this file does
+    /// not define. The controller would approve them and the executor refuse them,
+    /// so each is a configuration error to report at startup.
+    pub fn missing_from_config<'a>(&self, approved: &'a [(String, i32)]) -> Vec<&'a (String, i32)> {
+        approved
+            .iter()
+            .filter(|(id, v)| self.profile(id, *v).is_none())
+            .collect()
+    }
+
+    /// The `firewall_profiles` rows this file implies, for review (decision D5).
+    /// `rules` uses the same schema as this file, so both can share one definition.
+    pub fn db_rows(&self) -> serde_json::Value {
+        serde_json::Value::Array(
+            self.profiles
+                .iter()
+                .map(|p| {
+                    serde_json::json!({
+                        "id": p.id,
+                        "version": p.version,
+                        "name": p.id,
+                        "target_kind": match p.target_kind { TargetKind::Container => "container", TargetKind::Vm => "vm" },
+                        "rules": p.rules,
+                    })
+                })
+                .collect(),
+        )
     }
 
     pub fn profile(&self, id: &str, version: i32) -> Option<&Profile> {
@@ -293,6 +333,47 @@ mod tests {
             let e = ExecutorConfig::from_json(&text).expect_err(want);
             assert!(e.contains(want), "{e} should mention {want}");
         }
+    }
+
+    #[test]
+    fn shipped_profiles_are_valid_and_complete() {
+        let text = include_str!("../../../sensors/ufw/profiles/firewall-executor.example.json");
+        let c = ExecutorConfig::from_json(text).expect("shipped profiles must validate");
+        assert!(
+            c.missing_required_profiles().is_empty(),
+            "{:?}",
+            c.missing_required_profiles()
+        );
+        let rows = c.db_rows();
+        assert_eq!(rows.as_array().map(Vec::len), Some(3));
+        // Round trip: the DB rows' rules parse back as the same rules.
+        for (row, p) in rows.as_array().expect("rows").iter().zip(&c.profiles) {
+            let rules: Vec<Rule> = serde_json::from_value(row["rules"].clone()).expect("rules");
+            assert_eq!(rules, p.rules);
+        }
+    }
+
+    #[test]
+    fn reports_db_profiles_the_file_lacks() {
+        let c = ExecutorConfig::from_json(SAMPLE).expect("valid");
+        let approved = vec![
+            ("isolate-host".to_owned(), 1),
+            ("isolate-host".to_owned(), 2),
+            ("baseline".to_owned(), 1),
+        ];
+        let missing: Vec<_> = c
+            .missing_from_config(&approved)
+            .into_iter()
+            .cloned()
+            .collect();
+        assert_eq!(
+            missing,
+            vec![("isolate-host".to_owned(), 2), ("baseline".to_owned(), 1)]
+        );
+        assert_eq!(
+            c.missing_required_profiles(),
+            vec!["baseline", "expose-decoy"]
+        );
     }
 
     #[test]

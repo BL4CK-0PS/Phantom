@@ -27,23 +27,30 @@
 //!   without rules.
 //! * Only `container` targets on this host are supported. `vm` targets need a
 //!   remote-execution contract that does not exist, and are refused.
+//! * Re-applying the profile already in force changes nothing (`unchanged` in
+//!   the receipt). A new generation is read back before the previous one is
+//!   removed; on mismatch it is discarded and the previous profile stays.
+//! * Executions through one executor are serialized (one worker per deployment;
+//!   the controller adds idempotency keys, cooldowns and rate limits on top).
 
 pub mod config;
 pub mod iptables;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use phantom_controller::{ActionExecutor, ActionVerifier, ExecError, Verification};
 use phantom_domain::policy::{ActionKind, ResolvedAction};
 use serde_json::{Value, json};
 
 pub use config::{ExecutorConfig, TargetKind};
-pub use iptables::{CommandRunner, Plan, SystemRunner};
+pub use iptables::{Applied, CommandRunner, Plan, SystemRunner};
 
 /// Executor and verifier sharing one validated configuration and runner.
 pub struct FirewallExecutor<R: CommandRunner> {
     cfg: Arc<ExecutorConfig>,
     runner: Arc<R>,
+    /// Shared with the verifier so a read-back never interleaves with an apply.
+    lock: Arc<Mutex<()>>,
 }
 
 impl<R: CommandRunner> FirewallExecutor<R> {
@@ -51,6 +58,7 @@ impl<R: CommandRunner> FirewallExecutor<R> {
         Self {
             cfg: Arc::new(cfg),
             runner: Arc::new(runner),
+            lock: Arc::new(Mutex::new(())),
         }
     }
 
@@ -59,6 +67,7 @@ impl<R: CommandRunner> FirewallExecutor<R> {
         FirewallVerifier {
             cfg: Arc::clone(&self.cfg),
             runner: Arc::clone(&self.runner),
+            lock: Arc::clone(&self.lock),
         }
     }
 
@@ -85,13 +94,18 @@ impl<R: CommandRunner> ActionExecutor for FirewallExecutor<R> {
 
     fn execute(&self, action: &ResolvedAction) -> Result<Value, ExecError> {
         let plan = self.plan_for(action)?;
-        let chain = iptables::apply(self.runner.as_ref(), &plan).map_err(ExecError)?;
+        let _guard = self
+            .lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let applied = iptables::apply_profile(self.runner.as_ref(), &plan).map_err(ExecError)?;
         Ok(json!({
             "asset_id": plan.asset_id,
             "address": plan.address,
             "profile_id": plan.profile_id,
             "profile_version": plan.profile_version,
-            "chain": chain,
+            "chain": applied.chain,
+            "unchanged": applied.unchanged,
             "rules": plan.rules.iter().map(|r| r.join(" ")).collect::<Vec<_>>(),
         }))
     }
@@ -100,6 +114,7 @@ impl<R: CommandRunner> ActionExecutor for FirewallExecutor<R> {
 pub struct FirewallVerifier<R: CommandRunner> {
     cfg: Arc<ExecutorConfig>,
     runner: Arc<R>,
+    lock: Arc<Mutex<()>>,
 }
 
 impl<R: CommandRunner> ActionVerifier for FirewallVerifier<R> {
@@ -125,6 +140,10 @@ impl<R: CommandRunner> ActionVerifier for FirewallVerifier<R> {
         let Some(chain) = receipt.get("chain").and_then(Value::as_str) else {
             return Verification::Unknown(json!({"error": "receipt has no chain"}));
         };
+        let _guard = self
+            .lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         iptables::verify(self.runner.as_ref(), &plan, chain)
     }
 }

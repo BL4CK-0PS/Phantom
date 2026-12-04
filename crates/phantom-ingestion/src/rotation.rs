@@ -13,8 +13,12 @@
 //!   or `<file>-<suffix>`. Compressed copies (`.gz`, `.xz`, `.bz2`, `.zst`) are
 //!   not read. If no uncompressed copy with the identity exists, behaviour falls
 //!   back to `read_new_lines` and the batch reports `Replaced` or `Truncated`.
-//! * Wazuh moves `alerts.json` into `logs/alerts/<year>/<month>/` and compresses
-//!   it; that layout is not followed here (see sensors/wazuh/README.md).
+//! * Wazuh's own rotation moves `alerts.json` to
+//!   `alerts/<year>/<Mon>/ossec-alerts-<DD>.json`. That copy is found too (the two
+//!   newest year directories are searched), but only while it is uncompressed:
+//!   set `monitord.compress=0` on the manager
+//!   (sensors/wazuh/deploy/manager/local_internal_options.conf), otherwise lines
+//!   written just before midnight can still be lost and the batch reports `Replaced`.
 
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom};
@@ -148,6 +152,59 @@ fn find_rotated(path: &Path, identity: &str) -> io::Result<Option<PathBuf>> {
     for c in candidates {
         if identity_of(&c)? == identity {
             return Ok(Some(c));
+        }
+    }
+    find_wazuh_archived(dir, name, identity)
+}
+
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/// Wazuh's layout: `alerts.json` → `<dir>/<YYYY>/<Mon>/ossec-alerts-<DD>.json`
+/// (also `.log`). Only uncompressed copies whose identity matches are returned.
+fn find_wazuh_archived(dir: &Path, name: &str, identity: &str) -> io::Result<Option<PathBuf>> {
+    let Some(ext) = name.strip_prefix("alerts.") else {
+        return Ok(None);
+    };
+    if ext != "json" && ext != "log" {
+        return Ok(None);
+    }
+    let list = |d: &Path| -> io::Result<Vec<(String, PathBuf)>> {
+        match fs::read_dir(d) {
+            Ok(entries) => Ok(entries
+                .filter_map(Result::ok)
+                .filter_map(|e| Some((e.file_name().into_string().ok()?, e.path())))
+                .collect()),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(Vec::new()),
+            Err(e) => Err(e),
+        }
+    };
+    let mut years: Vec<(String, PathBuf)> = list(dir)?
+        .into_iter()
+        .filter(|(n, p)| n.len() == 4 && n.bytes().all(|b| b.is_ascii_digit()) && p.is_dir())
+        .collect();
+    years.sort_by(|a, b| b.0.cmp(&a.0)); // newest first; rotation is at most a day old
+    for (_, year) in years.into_iter().take(2) {
+        let mut months: Vec<(usize, PathBuf)> = list(&year)?
+            .into_iter()
+            .filter_map(|(n, p)| Some((MONTHS.iter().position(|m| *m == n)?, p)))
+            .filter(|(_, p)| p.is_dir())
+            .collect();
+        months.sort_by_key(|m| std::cmp::Reverse(m.0));
+        for (_, month) in months {
+            let mut files: Vec<(String, PathBuf)> = list(&month)?
+                .into_iter()
+                .filter(|(n, p)| {
+                    n.starts_with("ossec-alerts-") && n.ends_with(&format!(".{ext}")) && p.is_file()
+                })
+                .collect();
+            files.sort_by(|a, b| b.0.cmp(&a.0));
+            for (_, f) in files {
+                if identity_of(&f)? == identity {
+                    return Ok(Some(f));
+                }
+            }
         }
     }
     Ok(None)
@@ -291,6 +348,25 @@ mod tests {
         write(&p, ""); // truncate
         append(&p, "3\n");
         assert_eq!(drain(&p, &mut c), ["2", "3"]);
+    }
+
+    #[test]
+    fn wazuh_archive_rotation_is_drained_before_the_new_file() {
+        let d = tempfile::tempdir().expect("tmp");
+        let dir = d.path();
+        let p = dir.join("alerts.json");
+        write(&p, "{\"id\":\"1\"}\n");
+        let mut cursor = Cursor::default();
+        assert_eq!(drain(&p, &mut cursor), ["{\"id\":\"1\"}"]);
+        // Lines written just before midnight, then Wazuh's rotation.
+        append(&p, "{\"id\":\"2\"}\n");
+        let archive = dir.join("2026").join("Dec");
+        fs::create_dir_all(&archive).expect("mkdir");
+        // An older, unrelated archive file must be ignored.
+        write(&archive.join("ossec-alerts-03.json"), "{\"id\":\"old\"}\n");
+        fs::rename(&p, archive.join("ossec-alerts-04.json")).expect("rotate");
+        write(&p, "{\"id\":\"3\"}\n");
+        assert_eq!(drain(&p, &mut cursor), ["{\"id\":\"2\"}", "{\"id\":\"3\"}"]);
     }
 
     #[test]

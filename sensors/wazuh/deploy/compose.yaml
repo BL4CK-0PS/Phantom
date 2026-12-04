@@ -18,6 +18,8 @@ services:
       - ${WAZUH_LOG_DIR:?set WAZUH_LOG_DIR}:/var/ossec/logs
       - ./manager/local_decoder.xml:/var/ossec/etc/decoders/local_decoder.xml:ro
       - ./manager/local_rules.xml:/var/ossec/etc/rules/local_rules.xml:ro
+      # Keeps rotated alert files uncompressed so the worker can drain them.
+      - ./manager/local_internal_options.conf:/var/ossec/etc/local_internal_options.conf:ro
       - wazuh-etc:/var/ossec/etc
       - wazuh-queue:/var/ossec/queue
     mem_limit: ${WAZUH_MEM_LIMIT:-1g}

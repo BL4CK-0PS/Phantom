@@ -73,5 +73,23 @@ Measure with `docker stats --no-stream` after each step. If memory runs short, s
 | `PHANTOM_SOURCES` | Add `suricata-01=suricata:suricata-eve:<eve.json>` and `wazuh-01=wazuh:wazuh-alerts:<alerts.json>`. Raw formats are locked to their sensor kind. |
 | `PHANTOM_SENSOR_STALE_SECS` | Silence after which a source is reported stale (default 300). |
 | `PHANTOM_MISP_URL`, `PHANTOM_MISP_API_KEY`, `PHANTOM_MISP_CA_CERT` | Enable MISP enrichment. Unset = off; invalid = the worker refuses to start. |
+| `PHANTOM_MISP_INTERNAL_CIDRS`, `PHANTOM_MISP_INTERNAL_DOMAINS` | The lab's own (possibly public) networks and domain suffixes, never sent to MISP. Built-in private and special-purpose ranges are always excluded. |
+| `PHANTOM_MISP_TIMEOUT_SECS`, `PHANTOM_MISP_CACHE_TTL_SECS`, `PHANTOM_MISP_LIMIT` | MISP request timeout (1-120), result cache (0-7 days), `restSearch` limit (1-1000). |
 | `PHANTOM_ARKIME_BASE_URL`, `PHANTOM_ARKIME_WINDOW_SECS`, `PHANTOM_ARKIME_NODE` | Enable Arkime references. |
-| `PHANTOM_FIREWALL_EXECUTOR_CONFIG` | Register the firewall executor (proposed contract). The file must not be group- or other-writable. |
+| `PHANTOM_ARKIME_RETENTION_HOURS` | Optional; how long Arkime keeps PCAP and sessions, for "packets may have expired" (1-87600). |
+| `PHANTOM_FIREWALL_EXECUTOR_CONFIG` | Register the firewall executor (proposed contract). Start from `sensors/ufw/profiles/firewall-executor.example.json`; the file must not be group- or other-writable. The worker warns at startup about approved `firewall_profiles` rows the file lacks. |
+
+### Dharshan's components: files and commands
+
+| Component | Configuration | Start / apply | Health |
+|---|---|---|---|
+| UFW perimeter | `/etc/phantom/firewall.env` from `sensors/ufw/firewall.env.example` | `sudo sensors/ufw/phantom-firewall.sh plan`, then `apply --confirm-host "$(hostname)"`; `rollback --backup <dir>` | `sudo sensors/ufw/phantom-firewall.sh verify` |
+| Suricata | `sensors/suricata/deploy/.env` from `suricata.env.example` | `docker compose -f sensors/suricata/deploy/compose.yaml --env-file sensors/suricata/deploy/.env up -d`; rules: `sensors/suricata/deploy/update-rules.sh` | `sensor_health` (`GET /api/v1/sensors/{id}/health`) |
+| Wazuh manager | `sensors/wazuh/deploy/.env` from `wazuh.env.example`; agents: `agent/ossec-agent-phantom.xml` | `docker compose --env-file .env up -d` in `sensors/wazuh/deploy/` | `sensors/wazuh/deploy/health.sh`; `sensor_health` |
+| Firewall profiles | `/etc/phantom/firewall-executor.json` | Applied by policies through the controller | Execution status and audit (`GET /api/v1/actions`) |
+| MISP | Official `MISP/misp-docker`; key in `PHANTOM_MISP_API_KEY` | see [MISP](../sensors/misp.md) | Worker log; `enrichments` rows |
+| Arkime | `sensors/arkime/deploy/arkime.env.example` → `render_config.py` | `systemctl enable --now arkimecapture arkimeviewer` | `sensors/arkime/deploy/health.sh` |
+
+Log locations: `eve.json` in `SURICATA_LOG_DIR`; `alerts.json` in `WAZUH_LOG_DIR/alerts/`; `[UFW BLOCK]` in `/var/log/ufw.log`; UFW script backups in `BACKUP_ROOT`; Arkime PCAP in `ARKIME_PCAP_DIR`.
+
+Shutdown: `docker compose ... down` per sensor (volumes are kept); never `ufw reset` or flush chains by hand: use `phantom-firewall.sh rollback`.

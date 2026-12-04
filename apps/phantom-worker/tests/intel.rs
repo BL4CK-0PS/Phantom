@@ -248,3 +248,45 @@ fn indicator_selection_rules() {
         assert!(is_lookup_worthy(ip.parse().expect(ip)), "{ip}");
     }
 }
+
+#[test]
+fn internal_indicators_never_reach_misp_and_fim_hashes_do() {
+    use phantom_misp::LookupScope;
+    use phantom_worker::intel::indicators_in;
+    let scope = LookupScope::new(["203.0.113.0/24"], ["lab.example.org"]).expect("scope");
+    let mut e: phantom_domain::CanonicalEvent = serde_json::from_value(serde_json::json!({
+        "schema_version": "1.0",
+        "id": "evt_x",
+        "timestamp": "2026-12-04T06:00:00Z",
+        "source_time_raw": "2026-12-04T06:00:00Z",
+        "ingested_at": "2026-12-04T06:00:01Z",
+        "source": {"sensor": "suricata", "sensor_id": "suricata-01"},
+        "event_type": "protocol_record",
+        "evidence_type": "observed",
+        "network": {"src_ip": "100.64.1.2", "dst_ip": "203.0.113.9"},
+        "data": {"protocol": "dns", "dns": {"rrname": "decoy.lab.example.org"}},
+        "provenance": {"raw_event_ref": "raw_x", "adapter_version": "0.1.0", "dedup_key": "sha256:x"}
+    }))
+    .expect("event");
+    assert!(
+        indicators_in(&e, &scope).is_empty(),
+        "CGNAT, lab CIDR and lab domain are never sent"
+    );
+
+    e.event_type = phantom_domain::EventType::FileIntegrityChange;
+    e.network = None;
+    e.data = serde_json::json!({
+        "syscheck": {"path": "/srv/decoy-share/a.txt", "md5_after": "d41d8cd98f00b204e9800998ecf8427e",
+                     "sha256_after": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"}
+    })
+    .as_object()
+    .cloned()
+    .expect("map");
+    let got = indicators_in(&e, &scope);
+    assert_eq!(got.len(), 1, "one lookup per file, strongest hash");
+    assert_eq!(got[0].kind(), phantom_misp::IndicatorType::Sha256);
+    assert_eq!(
+        got[0].value(),
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    );
+}

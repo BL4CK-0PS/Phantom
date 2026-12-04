@@ -48,6 +48,18 @@ Show enrichment in the evidence panel with the MISP event IDs, tags and lookup t
 ## Implementation in this repository
 
 - Client: `crates/phantom-misp`. Worker step: `apps/phantom-worker/src/intel.rs`, enabled when `PHANTOM_MISP_URL` is set (with `PHANTOM_MISP_API_KEY`; optional `PHANTOM_MISP_CA_CERT`, `PHANTOM_MISP_TIMEOUT_SECS`, `PHANTOM_MISP_CACHE_TTL_SECS`, `PHANTOM_MISP_LIMIT`).
-- Looks up public IPs and DNS/HTTP/TLS names from new network events; lab-internal and special-purpose addresses are never sent.
+- Looks up public IPs and DNS/HTTP/TLS names from new network events, and the new-content hash (SHA-256, else SHA-1, else MD5) of file-integrity changes.
+- **Never sent to MISP** (filtered before a request exists, `crates/phantom-misp/src/scope.rs`): private, loopback, link-local, multicast, CGNAT `100.64.0.0/10`, `0.0.0.0/8`, `192.0.0.0/24`, `198.18.0.0/15`, `240.0.0.0/4`, IPv6 ULA/link-local, mapped and NAT64 forms of those; names under `.local`, `.lan`, `.internal`, `.home.arpa`, `.corp`, `.test`, reverse-DNS zones and similar; plus the lab's own `PHANTOM_MISP_INTERNAL_CIDRS` and `PHANTOM_MISP_INTERNAL_DOMAINS` (comma or space separated). Set both to the lab's public ranges and domains, if it has any.
+- Rate and retries: at most 20 lookups and 50 events per worker tick; a failure backs off 60 s (or `Retry-After`) and the same event is retried after the backoff. Results are cached per indicator for `PHANTOM_MISP_CACHE_TTL_SECS`.
+- Read-only: the client calls only `POST /attributes/restSearch` with a **User**-role key. It cannot publish, share or add sightings.
 - Writes `enrichments` (one per event and indicator), read through `GET /api/v1/events/{id}/enrichments`. A failure writes nothing, never blocks ingestion, and backs off (honouring `Retry-After`).
 - Enrichments create no events and are read by neither risk rules nor the controller.
+- Not verified against a live MISP; the client is tested with a mock transport and the real HTTP transport against local sockets only.
+
+### Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| Worker refuses to start: `MISP: ...` | `PHANTOM_MISP_URL` set but the key, CA file or an internal CIDR/domain is invalid |
+| `MISP rejected the API key` in the log | Regenerate the PHANTOM user's auth key; enrichment stops, ingestion continues |
+| No enrichments for lab traffic | Expected: lab-internal indicators are never looked up |

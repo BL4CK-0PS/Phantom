@@ -6,3 +6,4 @@
 sensors/target/
 *.local.env
 sensors/arkime/deploy/config.ini
+__pycache__/

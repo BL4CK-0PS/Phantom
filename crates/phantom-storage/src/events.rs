@@ -360,7 +360,8 @@ pub async fn insert_enrichment(pool: &PgPool, e: &NewEnrichment<'_>) -> Result<b
     Ok(r.rows_affected() == 1)
 }
 
-/// Network events ingested after `after` (keyset on `ingested_at, id`) and not before
+/// Network and file-integrity events (the latter for file-hash lookups; REVIEW(Kishanth))
+/// ingested after `after` (keyset on `ingested_at, id`) and not before
 /// `since`, oldest first. The caller extracts indicators; events without one are
 /// simply passed over by the keyset, so they never block the queue.
 pub async fn enrichment_candidates(
@@ -377,7 +378,7 @@ pub async fn enrichment_candidates(
         "SELECT ",
         event_columns!(),
         " FROM events e
-         WHERE e.event_type IN ('network_attempt', 'firewall_block', 'ids_alert', 'network_flow', 'protocol_record', 'network_connection')
+         WHERE e.event_type IN ('network_attempt', 'firewall_block', 'ids_alert', 'network_flow', 'protocol_record', 'network_connection', 'file_integrity_change')
            AND e.ingested_at >= $3
            AND ($1::timestamptz IS NULL OR (e.ingested_at, e.id) > ($1, $2))
          ORDER BY e.ingested_at, e.id LIMIT $4"

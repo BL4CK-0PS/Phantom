@@ -455,7 +455,9 @@ impl Adapter for OsqueryAdapter {
             observed_at,
             degraded,
             capture_drops: None,
-            details: Value::Object(details),
+            // FIX(Dharshan): HealthObservation.details is a Map; the Value wrapper
+            // broke the build of this crate and phantom-worker on main (4007e2b).
+            details,
         })
     }
 }
