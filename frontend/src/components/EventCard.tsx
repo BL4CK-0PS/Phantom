@@ -21,7 +21,9 @@ function networkLine(event: PhantomEvent): string | null {
   const { srcIp, srcPort, dstIp, dstPort, proto } = event.network ?? {};
   if (!srcIp && !dstIp) return null;
   const source = srcIp ? `${srcIp}${srcPort === undefined ? '' : `:${srcPort}`}` : 'source unknown';
-  const target = dstIp ? `${dstIp}${dstPort === undefined ? '' : `:${dstPort}`}` : 'destination unknown';
+  const target = dstIp
+    ? `${dstIp}${dstPort === undefined ? '' : `:${dstPort}`}`
+    : 'destination unknown';
   return `${source} → ${target}${proto ? ` ${proto.toUpperCase()}` : ''}`;
 }
 
@@ -42,9 +44,9 @@ export function EventCard({ event, selected = false, onSelect }: EventCardProps)
   return (
     <article
       className={[
-        'rounded-md border bg-surface-raised transition-colors',
-        predicted ? 'border-dashed border-evidence-predicted' : 'border-border-subtle',
-        selected ? 'ring-2 ring-focus' : 'hover:border-border',
+        'bg-surface-raised rounded-md border transition-colors',
+        predicted ? 'border-evidence-predicted border-dashed' : 'border-border-subtle',
+        selected ? 'ring-focus ring-2' : 'hover:border-border',
       ].join(' ')}
       data-testid="event-card"
       data-event-id={event.id}
@@ -58,42 +60,48 @@ export function EventCard({ event, selected = false, onSelect }: EventCardProps)
         onClick={() => onSelect(event.id)}
       >
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <time className="font-mono text-xs text-text-muted" dateTime={event.timestamp} title={formatDateTime(event.timestamp)}>
+          <time
+            className="text-text-muted font-mono text-xs"
+            dateTime={event.timestamp}
+            title={formatDateTime(event.timestamp)}
+          >
             {formatClock(event.timestamp)}
           </time>
           <EvidenceBadge kind={event.evidenceType} />
-          <span className="ml-auto text-[0.6875rem] text-text-muted">{sensorLabel}</span>
+          <span className="text-text-muted ml-auto text-[0.6875rem]">{sensorLabel}</span>
         </span>
 
-        <span className="mt-1 block text-sm font-medium text-text">
+        <span className="text-text mt-1 block text-sm font-medium">
           {command ? 'Command received' : headline}
         </span>
 
         {command ? (
-          <span className="mt-1 block rounded bg-surface-inset px-2 py-1">
+          <span className="bg-surface-inset mt-1 block rounded px-2 py-1">
             <CommandText text={command} />
           </span>
         ) : null}
 
         {event.rule ? (
-          <span className="mt-1 block text-xs text-text-muted">
+          <span className="text-text-muted mt-1 block text-xs">
             {sensorLabel} rule: <span className="text-text">{event.rule.name}</span>
             {event.rule.id ? <span className="font-mono"> ({event.rule.id})</span> : null}
           </span>
         ) : null}
 
         {predicted ? (
-          <span className="mt-1 block text-xs italic text-evidence-predicted">
+          <span className="text-evidence-predicted mt-1 block text-xs italic">
             Model output — not an observed fact.
           </span>
         ) : null}
 
         {network ? (
-          <span className="mt-1 block font-mono text-[0.6875rem] break-words text-text-muted">{network}</span>
+          <span className="text-text-muted mt-1 block font-mono text-[0.6875rem] break-words">
+            {network}
+          </span>
         ) : null}
 
         {event.sessionId || event.commandId ? (
-          <span className="mt-1 flex flex-wrap gap-x-3 font-mono text-[0.6875rem] text-text-muted">
+          <span className="text-text-muted mt-1 flex flex-wrap gap-x-3 font-mono text-[0.6875rem]">
             {event.sessionId ? <span>session {event.sessionId}</span> : null}
             {event.commandId ? <span>command {event.commandId}</span> : null}
           </span>

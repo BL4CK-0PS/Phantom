@@ -46,6 +46,7 @@ export const SENSOR_STATUS_LABELS: Record<SensorHealthStatus, string> = {
   ok: 'Healthy',
   degraded: 'Degraded',
   down: 'Down',
+  unknown: 'Unknown',
 };
 
 export const RISK_LEVEL_LABELS: Record<RiskLevel, string> = {
@@ -190,7 +191,9 @@ export function eventHeadline(event: PhantomEvent): string {
       return 'SSH authentication attempt';
     }
     case 'behavior_detection':
-      return event.rule?.name ? `Sensor rule flagged: ${event.rule.name}` : 'Sensor behaviour detection';
+      return event.rule?.name
+        ? `Sensor rule flagged: ${event.rule.name}`
+        : 'Sensor behaviour detection';
     case 'tactic_prediction':
       return 'Model predicted a possible tactic';
     case 'ids_alert':

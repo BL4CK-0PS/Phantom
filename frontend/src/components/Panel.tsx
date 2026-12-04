@@ -17,19 +17,28 @@ export interface PanelProps {
  * A labelled surface used by the three workspace panels. Layout only; it never
  * fetches or transforms data.
  */
-export function Panel({ title, headingId, action, children, className = '', scroll = false }: PanelProps) {
+export function Panel({
+  title,
+  headingId,
+  action,
+  children,
+  className = '',
+  scroll = false,
+}: PanelProps) {
   return (
     <section
       aria-labelledby={headingId}
-      className={`flex min-h-0 flex-col rounded-lg border border-border-subtle bg-surface-raised ${className}`}
+      className={`border-border-subtle bg-surface-raised flex min-h-0 flex-col rounded-lg border ${className}`}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-3 py-2">
+      <div className="border-border-subtle flex items-center justify-between gap-3 border-b px-3 py-2">
         <h2 id={headingId} className="text-sm font-semibold">
           {title}
         </h2>
         {action}
       </div>
-      <div className={`min-h-0 flex-1 px-3 py-3 ${scroll ? 'overflow-y-auto' : ''}`}>{children}</div>
+      <div className={`min-h-0 flex-1 px-3 py-3 ${scroll ? 'overflow-y-auto' : ''}`}>
+        {children}
+      </div>
     </section>
   );
 }

@@ -12,11 +12,11 @@ export interface ProvenanceBlockProps {
 }
 
 function Value({ children }: { children: string }) {
-  return <dd className="font-mono text-xs text-text">{children}</dd>;
+  return <dd className="text-text font-mono text-xs">{children}</dd>;
 }
 
 function Missing() {
-  return <dd className="text-xs italic text-text-muted">Not recorded</dd>;
+  return <dd className="text-text-muted text-xs italic">Not recorded</dd>;
 }
 
 /**
@@ -33,7 +33,10 @@ export function ProvenanceBlock({
   sourceOffset,
 }: ProvenanceBlockProps) {
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-xs" data-testid="provenance-block">
+    <dl
+      className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-xs"
+      data-testid="provenance-block"
+    >
       <dt className="text-text-muted">Sensor</dt>
       <Value>{SENSOR_LABELS[sensor]}</Value>
 

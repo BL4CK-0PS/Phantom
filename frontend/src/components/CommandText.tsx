@@ -42,7 +42,8 @@ export function CommandText({ text }: CommandTextProps) {
     key += 1;
     const named = NAMED_CONTROLS[char];
     const symbol = named?.symbol ?? String.fromCodePoint(0x2400 + code);
-    const name = named?.name ?? `control character U+${code.toString(16).toUpperCase().padStart(4, '0')}`;
+    const name =
+      named?.name ?? `control character U+${code.toString(16).toUpperCase().padStart(4, '0')}`;
     nodes.push(
       <span key={`control-${key}`}>
         <span className="command-text__control" aria-hidden="true">

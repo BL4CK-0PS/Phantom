@@ -17,20 +17,26 @@ const KINDS: { kind: GraphNodeKind; shape: string }[] = [
  */
 export function GraphLegend() {
   return (
-    <div className="border-t border-border-subtle px-3 py-2" data-testid="graph-legend">
-      <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.6875rem] text-text-muted">
+    <div className="border-border-subtle border-t px-3 py-2" data-testid="graph-legend">
+      <ul className="text-text-muted flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.6875rem]">
         {KINDS.map(({ kind, shape }) => (
           <li key={kind} className="flex items-center gap-1.5">
-            <span aria-hidden="true" className={`node-glyph node-glyph--${shape} !h-3 !w-3 !border`} />
+            <span
+              aria-hidden="true"
+              className={`node-glyph node-glyph--${shape} !h-3 !w-3 !border`}
+            />
             {NODE_KIND_LABELS[kind]}
           </li>
         ))}
         <li className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="inline-block h-0 w-5 border-t-2 border-border" />
+          <span aria-hidden="true" className="border-border inline-block h-0 w-5 border-t-2" />
           Strong method
         </li>
         <li className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="inline-block h-0 w-5 border-t-2 border-dashed border-border" />
+          <span
+            aria-hidden="true"
+            className="border-border inline-block h-0 w-5 border-t-2 border-dashed"
+          />
           Time-window match
         </li>
       </ul>

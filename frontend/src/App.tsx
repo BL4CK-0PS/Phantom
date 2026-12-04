@@ -13,12 +13,12 @@ function App() {
   const { selection, showView, selectEvent, selectEdge } = useWorkspaceSelection();
 
   return (
-    <div className="flex min-h-screen flex-col bg-surface text-text">
-      <header className="border-b border-border-subtle bg-surface-raised">
+    <div className="bg-surface text-text flex min-h-screen flex-col">
+      <header className="border-border-subtle bg-surface-raised border-b">
         <div className="mx-auto flex w-full max-w-[110rem] flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
           <div className="flex items-baseline gap-2">
             <span className="text-base font-semibold tracking-tight">Phantom</span>
-            <span className="hidden text-xs text-text-muted sm:inline">
+            <span className="text-text-muted hidden text-xs sm:inline">
               Make the suspicious visible.
             </span>
           </div>
@@ -33,7 +33,7 @@ function App() {
                   aria-current={current ? 'page' : undefined}
                   className={`rounded-md px-2 py-1 text-xs ${
                     current
-                      ? 'bg-surface-inset font-medium text-text'
+                      ? 'bg-surface-inset text-text font-medium'
                       : 'text-text-muted hover:text-text'
                   }`}
                   onClick={(event) => {
@@ -51,7 +51,7 @@ function App() {
             type="button"
             onClick={toggleTheme}
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            className="rounded-md border border-border-subtle px-2 py-1 text-xs text-text-muted hover:border-border hover:text-text"
+            className="border-border-subtle text-text-muted hover:border-border hover:text-text rounded-md border px-2 py-1 text-xs"
           >
             <span aria-hidden="true">{theme === 'dark' ? '◐' : '☀'}</span>{' '}
             {theme === 'dark' ? 'Dark' : 'Light'}
@@ -71,8 +71,8 @@ function App() {
         )}
       </main>
 
-      <footer className="border-t border-border-subtle px-3 py-1.5">
-        <p className="mx-auto w-full max-w-[110rem] text-[0.6875rem] text-text-muted">
+      <footer className="border-border-subtle border-t px-3 py-1.5">
+        <p className="text-text-muted mx-auto w-full max-w-[110rem] text-[0.6875rem]">
           Preview build · hand-written fixture data, no API connected. Not operational evidence.
         </p>
       </footer>

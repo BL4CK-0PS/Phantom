@@ -24,7 +24,9 @@ export function CorrelationBadge({ method, confidence }: CorrelationBadgeProps) 
 
   return (
     <span
-      className={`correlation-badge${timeWindow ? ' correlation-badge--time-window' : ''}`}
+      className={
+        timeWindow ? 'correlation-badge correlation-badge--time-window' : 'correlation-badge'
+      }
       data-correlation-strength={timeWindow ? 'time-window' : 'strong'}
     >
       <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" focusable="false">

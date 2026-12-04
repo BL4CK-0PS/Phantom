@@ -30,7 +30,9 @@ type EventSeed = Omit<
   provenance?: Partial<PhantomEvent['provenance']>;
 };
 
-function makeEvent(seed: EventSeed & { adapter?: string; file?: string; offset?: number; raw: string }): PhantomEvent {
+function makeEvent(
+  seed: EventSeed & { adapter?: string; file?: string; offset?: number; raw: string },
+): PhantomEvent {
   const { raw, adapter = '0.1.0', file, offset, provenance, ...event } = seed;
   return {
     ...event,
@@ -397,7 +399,12 @@ export const previewInvestigation: Investigation = {
 
 export const previewSensors: SensorHealth[] = [
   { sensorId: 'bs-01', sensor: 'blackspider', status: 'ok', lastSeen: '2026-12-04T06:00:13.000Z' },
-  { sensorId: 'sr-01', sensor: 'suricata', status: 'degraded', lastSeen: '2026-12-04T06:00:12.100Z' },
+  {
+    sensorId: 'sr-01',
+    sensor: 'suricata',
+    status: 'degraded',
+    lastSeen: '2026-12-04T06:00:12.100Z',
+  },
   { sensorId: 'zk-01', sensor: 'zeek', status: 'ok', lastSeen: '2026-12-04T06:00:12.300Z' },
 ];
 
@@ -405,6 +412,13 @@ export const previewRisk: RiskAssessment = {
   score: 72,
   level: 'high',
   confidence: 0.74,
+  confidenceTier: 'moderate',
+  confidenceFactors: [
+    'Evidence from 3 sensor kinds (BlackSpider, Suricata, Zeek)',
+    'Community ID correlation between Suricata alert and Zeek flow',
+    'Partial trace truncation and Suricata capture drops noted on supporting events',
+  ],
+  rulesVersion: 'risk-rules-0.1.0',
   assessedAt: '2026-12-04T06:00:14.000Z',
   rules: [
     {

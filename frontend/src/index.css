@@ -289,6 +289,15 @@
     background-color: transparent;
   }
 
+  .sensor-status--unknown {
+    color: var(--text-muted);
+    border-style: dashed;
+  }
+  .sensor-status--unknown .sensor-status__dot {
+    border-style: dotted;
+    background-color: transparent;
+  }
+
   /* ---- Quality flags ---------------------------------------------------- */
 
   .quality-flag {
@@ -418,5 +427,16 @@
     border-color: var(--border-subtle);
     color: var(--text);
     fill: var(--text);
+  }
+
+  .graph-canvas .react-flow__node.selectable:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
+
+  .graph-canvas .react-flow__edge:focus-visible .react-flow__edge-path {
+    stroke: var(--focus);
+    stroke-width: 2.5;
   }
 }
