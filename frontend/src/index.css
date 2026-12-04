@@ -1,0 +1,442 @@
+@import 'tailwindcss';
+
+/*
+ * PHANTOM design tokens (docs/frontend/ui-design-system.md).
+ *
+ * Colour is never the only cue. Every evidence kind also has a border style,
+ * a glyph and a text label. Text pairs are checked by `npm run check:contrast`.
+ */
+
+@theme inline {
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Consolas, monospace;
+
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-inset: var(--surface-inset);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-focus: var(--focus);
+
+  --color-evidence-observed: var(--evidence-observed);
+  --color-evidence-inferred: var(--evidence-inferred);
+  --color-evidence-predicted: var(--evidence-predicted);
+  --color-evidence-correlated: var(--evidence-correlated);
+
+  --color-context: var(--context);
+  --color-risk-low: var(--risk-low);
+  --color-risk-medium: var(--risk-medium);
+  --color-risk-high: var(--risk-high);
+  --color-risk-critical: var(--risk-critical);
+  --color-confidence: var(--confidence);
+
+  --color-sensor-ok: var(--sensor-ok);
+  --color-sensor-degraded: var(--sensor-degraded);
+  --color-sensor-down: var(--sensor-down);
+
+  --color-action-success: var(--action-success);
+  --color-action-failed: var(--action-failed);
+  --color-action-uncertain: var(--action-uncertain);
+  --color-action-rejected: var(--action-rejected);
+}
+
+:root {
+  color-scheme: light;
+
+  --surface: #f3f6fa;
+  --surface-raised: #ffffff;
+  --surface-inset: #e9eef5;
+  --border: #64748b;
+  --border-subtle: #d3dde8;
+  --text: #0d1726;
+  --text-muted: #44546a;
+  --focus: #1d4ed8;
+
+  --evidence-observed: #0f6b3d;
+  --evidence-inferred: #1e40af;
+  --evidence-predicted: #a34b06;
+  --evidence-correlated: #6b21a8;
+
+  --context: #0e6f86;
+  --risk-low: #0f6b3d;
+  --risk-medium: #8a5300;
+  --risk-high: #a83a0a;
+  --risk-critical: #a51616;
+  --confidence: #3b4a5e;
+
+  --sensor-ok: #0f6b3d;
+  --sensor-degraded: #8a5300;
+  --sensor-down: #a51616;
+
+  --action-success: #0f6b3d;
+  --action-failed: #a51616;
+  --action-uncertain: #8a5300;
+  --action-rejected: #44546a;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --surface: #0a1220;
+  --surface-raised: #111c2d;
+  --surface-inset: #0e1826;
+  --border: #7d8ea6;
+  --border-subtle: #22334a;
+  --text: #e8eff8;
+  --text-muted: #a9bacd;
+  --focus: #7dd3fc;
+
+  --evidence-observed: #63d996;
+  --evidence-inferred: #93b4ff;
+  --evidence-predicted: #f5c26b;
+  --evidence-correlated: #cfb0ff;
+
+  --context: #6fd6e8;
+  --risk-low: #63d996;
+  --risk-medium: #f5c26b;
+  --risk-high: #ffab85;
+  --risk-critical: #ff9b9b;
+  --confidence: #c6d4e4;
+
+  --sensor-ok: #63d996;
+  --sensor-degraded: #f5c26b;
+  --sensor-down: #ff9b9b;
+
+  --action-success: #63d996;
+  --action-failed: #ff9b9b;
+  --action-uncertain: #f5c26b;
+  --action-rejected: #c6d4e4;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--surface);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--evidence-inferred) 28%, transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* ---- Evidence badges -------------------------------------------------- */
+
+  .evidence-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border: 1px solid;
+    border-radius: 0.375rem;
+    padding: 0.0625rem 0.4375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+
+  .evidence-badge--observed {
+    color: var(--evidence-observed);
+    border-color: var(--evidence-observed);
+    background-color: color-mix(in srgb, var(--evidence-observed) 12%, var(--surface-raised));
+  }
+
+  .evidence-badge--inferred {
+    color: var(--evidence-inferred);
+    border-color: var(--evidence-inferred);
+    background-color: color-mix(in srgb, var(--evidence-inferred) 12%, var(--surface-raised));
+  }
+
+  .evidence-badge--predicted {
+    color: var(--evidence-predicted);
+    border-style: dashed;
+    border-color: var(--evidence-predicted);
+    background-color: color-mix(in srgb, var(--evidence-predicted) 12%, var(--surface-raised));
+  }
+
+  .evidence-badge--predicted .evidence-badge__label {
+    font-style: italic;
+  }
+
+  .correlation-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border: 1px solid;
+    border-radius: 0.375rem;
+    padding: 0.0625rem 0.4375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+    color: var(--evidence-correlated);
+    border-color: var(--evidence-correlated);
+    background-color: color-mix(in srgb, var(--evidence-correlated) 12%, var(--surface-raised));
+  }
+
+  .correlation-badge--time-window {
+    border-style: dashed;
+  }
+
+  /* ---- Risk and confidence ---------------------------------------------- */
+
+  .risk-level {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border: 1px solid;
+    border-radius: 0.375rem;
+    padding: 0.0625rem 0.4375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+
+  .risk-level--low {
+    color: var(--risk-low);
+    border-color: var(--risk-low);
+    background-color: color-mix(in srgb, var(--risk-low) 12%, var(--surface-raised));
+  }
+
+  .risk-level--medium {
+    color: var(--risk-medium);
+    border-color: var(--risk-medium);
+    background-color: color-mix(in srgb, var(--risk-medium) 12%, var(--surface-raised));
+  }
+
+  .risk-level--high {
+    color: var(--risk-high);
+    border-color: var(--risk-high);
+    background-color: color-mix(in srgb, var(--risk-high) 12%, var(--surface-raised));
+  }
+
+  .risk-level--critical {
+    color: var(--risk-critical);
+    border-color: var(--risk-critical);
+    background-color: color-mix(in srgb, var(--risk-critical) 12%, var(--surface-raised));
+  }
+
+  /* ---- Sensor status ---------------------------------------------------- */
+
+  .sensor-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 9999px;
+    padding: 0.125rem 0.5rem;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    background-color: var(--surface-raised);
+    white-space: nowrap;
+  }
+
+  .sensor-status__dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    flex: none;
+    border-radius: 9999px;
+    border: 1px solid currentColor;
+  }
+
+  .sensor-status--ok {
+    color: var(--sensor-ok);
+  }
+  .sensor-status--ok .sensor-status__dot {
+    background-color: currentColor;
+  }
+
+  .sensor-status--degraded {
+    color: var(--sensor-degraded);
+  }
+  .sensor-status--degraded .sensor-status__dot {
+    background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+  }
+
+  .sensor-status--down {
+    color: var(--sensor-down);
+  }
+  .sensor-status--down .sensor-status__dot {
+    background-color: transparent;
+  }
+
+  .sensor-status--unknown {
+    color: var(--text-muted);
+    border-style: dashed;
+  }
+  .sensor-status--unknown .sensor-status__dot {
+    border-style: dotted;
+    background-color: transparent;
+  }
+
+  /* ---- Quality flags ---------------------------------------------------- */
+
+  .quality-flag {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3125rem;
+    border: 1px dotted var(--text-muted);
+    border-radius: 0.25rem;
+    padding: 0 0.375rem;
+    font-size: 0.6875rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  /* ---- Text safety ------------------------------------------------------ */
+
+  .command-text {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .command-text__control {
+    display: inline-block;
+    margin: 0 0.0625rem;
+    padding: 0 0.1875rem;
+    border: 1px dotted var(--text-muted);
+    border-radius: 0.1875rem;
+    color: var(--text-muted);
+    font-size: 0.6875rem;
+  }
+
+  /* ---- Graph visual language (architecture §5.5) ------------------------ */
+
+  .node-glyph {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.625rem;
+    height: 1.625rem;
+    flex: none;
+    border: 2px solid var(--border);
+    background-color: var(--surface-raised);
+  }
+
+  .node-glyph--circle {
+    border-radius: 9999px;
+  }
+  .node-glyph--square {
+    border-radius: 0.125rem;
+  }
+  .node-glyph--session {
+    border-radius: 0.375rem;
+  }
+  .node-glyph--hexagon {
+    clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  }
+  .node-glyph--diamond {
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  }
+  .node-glyph--octagon {
+    clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+  }
+  .node-glyph--identity {
+    border-radius: 9999px;
+  }
+
+  .node-glyph--observed {
+    border-color: var(--evidence-observed);
+    background-color: color-mix(in srgb, var(--evidence-observed) 22%, var(--surface-raised));
+  }
+  .node-glyph--inferred {
+    border-color: var(--evidence-inferred);
+    background-color: color-mix(in srgb, var(--evidence-inferred) 22%, var(--surface-raised));
+  }
+  .node-glyph--predicted {
+    border-style: dashed;
+    border-color: var(--evidence-predicted);
+    background-color: color-mix(in srgb, var(--evidence-predicted) 22%, var(--surface-raised));
+  }
+
+  .graph-node {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 15rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background-color: var(--surface-raised);
+    padding: 0.4375rem 0.5rem;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .graph-node:hover {
+    border-color: var(--focus);
+  }
+
+  .graph-node--selected {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+
+  .graph-node--predicted {
+    border-style: dashed;
+  }
+
+  .graph-canvas {
+    background-color: var(--surface);
+    background-image: radial-gradient(var(--border-subtle) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+
+  .graph-canvas .react-flow__edge-text {
+    fill: var(--text-muted);
+    font-size: 10px;
+  }
+
+  .graph-canvas .react-flow__edge-textbg {
+    fill: var(--surface);
+  }
+
+  .graph-canvas .react-flow__controls-button {
+    background-color: var(--surface-raised);
+    border-color: var(--border-subtle);
+    color: var(--text);
+    fill: var(--text);
+  }
+
+  .graph-canvas .react-flow__node.selectable:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
+
+  .graph-canvas .react-flow__edge:focus-visible .react-flow__edge-path {
+    stroke: var(--focus);
+    stroke-width: 2.5;
+  }
+}
