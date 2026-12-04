@@ -1,0 +1,7 @@
+{broken json
+[1]
+{"name":"listening_ports","hostIdentifier":"lab-vm-01","action":"added","columns":{"port":"2222"}}
+{"name":"listening_ports","unixTime":1796364001,"action":"added","columns":{"port":"2222"}}
+{"name":"listening_ports","hostIdentifier":"lab-vm-01","unixTime":1796364001,"action":"modified","columns":{"port":"2222"}}
+{"name":"processes","hostIdentifier":"lab-vm-01","unixTime":1796364001,"action":"added","columns":{"pid":"not_a_pid","name":"bash"}}
+{"name":"listening_ports","hostIdentifier":"lab-vm-01","unixTime":1796364001,"action":"added","columns":["not_an_object"]}

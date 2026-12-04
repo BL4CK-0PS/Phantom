@@ -17,6 +17,7 @@ use phantom_api_contracts::{SensorHealthRecord, SensorStatus};
 use phantom_ingestion::{
     process_line, read_following_rotation, Adapter, Cursor, HealthObservation, LineOutcome, RawRecord, ReplayAdapter,
 };
+use phantom_sensor_osquery::OsqueryAdapter;
 use phantom_sensor_suricata::SuricataAdapter;
 use phantom_sensor_wazuh::WazuhAdapter;
 use phantom_storage::ingest::{IngestBatch, IngestStats, RawEventInsert, SensorRegistration, StoredCursor};
@@ -52,6 +53,7 @@ pub fn build_sources(configs: Vec<SourceConfig>) -> Vec<Source> {
                 SourceFormat::Canonical => Box::new(ReplayAdapter::new(config.kind)),
                 SourceFormat::SuricataEve => Box::new(SuricataAdapter),
                 SourceFormat::WazuhAlerts => Box::new(WazuhAdapter::default()),
+                SourceFormat::OsqueryResults => Box::new(OsqueryAdapter),
             };
             Source { config, adapter, health: std::sync::Mutex::new(SourceHealth::default()) }
         })

@@ -55,6 +55,25 @@ async fn main() -> ExitCode {
             }
         }
     }
+    // Opt-in osquery controller verifier. Registered after FirewallVerifier so
+    // FirewallVerifier retains primary ownership of ApplyFirewallProfile when enabled,
+    // while osquery verifies decoy/process actions and firewall profiles if requested.
+    if let Ok(path) = std::env::var(phantom_sensor_osquery::verify::ENV_VERIFIER_CONFIG) {
+        match phantom_sensor_osquery::OsqueryVerifierConfig::load(std::path::Path::new(&path)) {
+            Ok(vcfg) => {
+                let verifier = phantom_sensor_osquery::OsqueryVerifier::new(
+                    vcfg,
+                    phantom_sensor_osquery::SystemOsqueryRunner::default(),
+                );
+                registry.verifiers.push(std::sync::Arc::new(verifier));
+                info!(config = %path, "osquery verifier registered");
+            }
+            Err(e) => {
+                error!("osquery verifier: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
     // REVIEW(Kishanth): MISP enrichment and Arkime references (Dharshan), opt-in by env.
     let intel = match phantom_worker::intel::IntelState::from_env() {
         Ok(i) => {

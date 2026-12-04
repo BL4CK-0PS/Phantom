@@ -319,3 +319,48 @@ fn health_rules_cover_ok_degraded_down_unknown_and_stale() {
         SensorStatus::Degraded
     );
 }
+
+#[test]
+fn osquery_source_builds_and_processes_fixtures_without_affecting_other_sources() {
+    let sources = build_sources(vec![
+        src(
+            "suricata-01",
+            SensorKind::Suricata,
+            SourceFormat::SuricataEve,
+            PathBuf::from("/var/log/suricata/eve.json"),
+        ),
+        src(
+            "osquery-01",
+            SensorKind::Osquery,
+            SourceFormat::OsqueryResults,
+            PathBuf::from("/var/log/osquery/osqueryd.results.log"),
+        ),
+    ]);
+    assert_eq!(sources.len(), 2);
+    assert_eq!(sources[1].config.kind, SensorKind::Osquery);
+
+    let dup_lines: Vec<_> = fixture("osquery/duplicate.jsonl")
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(dup_lines.len(), 2);
+    let phantom_ingestion::LineOutcome::Accepted { events: e1, .. } =
+        phantom_ingestion::process_line(sources[1].adapter.as_ref(), "osquery-01", "osqueryd.results.log", &dup_lines[0])
+    else {
+        panic!("expected accepted");
+    };
+    let phantom_ingestion::LineOutcome::Accepted { events: e2, .. } =
+        phantom_ingestion::process_line(sources[1].adapter.as_ref(), "osquery-01", "osqueryd.results.log", &dup_lines[1])
+    else {
+        panic!("expected accepted");
+    };
+    assert_eq!(e1[0].dedup_key, e2[0].dedup_key);
+
+    let unsup = fixture("osquery/iptables-unsupported.jsonl");
+    let line = unsup.lines().find(|l| !l.trim().is_empty()).expect("line");
+    assert!(matches!(
+        phantom_ingestion::process_line(sources[1].adapter.as_ref(), "osquery-01", "osqueryd.results.log", line),
+        phantom_ingestion::LineOutcome::Quarantined { .. }
+    ));
+}

@@ -16,16 +16,19 @@ pub enum SourceFormat {
     SuricataEve,
     /// Raw Wazuh `alerts.json` (`phantom-sensor-wazuh`). REVIEW(Kishanth): added by Dharshan.
     WazuhAlerts,
+    /// Raw osquery `osqueryd.results.log` (`phantom-sensor-osquery`).
+    OsqueryResults,
 }
 
 impl SourceFormat {
-    pub const SUPPORTED: &'static str = "canonical, suricata-eve, wazuh-alerts";
+    pub const SUPPORTED: &'static str = "canonical, suricata-eve, wazuh-alerts, osquery-results";
 
     fn parse(s: &str) -> Option<Self> {
         match s {
             "canonical" => Some(SourceFormat::Canonical),
             "suricata-eve" => Some(SourceFormat::SuricataEve),
             "wazuh-alerts" => Some(SourceFormat::WazuhAlerts),
+            "osquery-results" => Some(SourceFormat::OsqueryResults),
             _ => None,
         }
     }
@@ -37,6 +40,7 @@ impl SourceFormat {
             SourceFormat::Canonical => true,
             SourceFormat::SuricataEve => kind == SensorKind::Suricata,
             SourceFormat::WazuhAlerts => kind == SensorKind::Wazuh,
+            SourceFormat::OsqueryResults => kind == SensorKind::Osquery,
         }
     }
 }
@@ -142,12 +146,14 @@ mod tests {
 
     #[test]
     fn raw_sensor_formats_are_locked_to_their_sensor() {
-        let s = parse_sources("suricata-01=suricata:suricata-eve:/var/log/suricata/eve.json;wazuh-01=wazuh:wazuh-alerts:/var/ossec/logs/alerts/alerts.json")
+        let s = parse_sources("suricata-01=suricata:suricata-eve:/var/log/suricata/eve.json;wazuh-01=wazuh:wazuh-alerts:/var/ossec/logs/alerts/alerts.json;osquery-01=osquery:osquery-results:/var/log/osquery/osqueryd.results.log")
             .expect("valid");
         assert_eq!(s[0].format, SourceFormat::SuricataEve);
         assert_eq!(s[1].format, SourceFormat::WazuhAlerts);
+        assert_eq!(s[2].format, SourceFormat::OsqueryResults);
         assert!(parse_sources("x=zeek:suricata-eve:/a").is_err(), "EVE read as zeek");
         assert!(parse_sources("x=suricata:wazuh-alerts:/a").is_err(), "alerts read as suricata");
+        assert!(parse_sources("x=wazuh:osquery-results:/a").is_err(), "osquery read as wazuh");
     }
 
     #[test]

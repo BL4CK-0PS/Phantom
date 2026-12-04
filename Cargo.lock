@@ -1306,6 +1306,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "phantom-sensor-osquery"
+version = "1.0.0"
+dependencies = [
+ "chrono",
+ "phantom-controller",
+ "phantom-domain",
+ "phantom-ingestion",
+ "phantom-sensor-util",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "phantom-sensor-suricata"
 version = "1.0.0"
 dependencies = [
@@ -1367,6 +1380,7 @@ dependencies = [
  "phantom-ingestion",
  "phantom-misp",
  "phantom-risk",
+ "phantom-sensor-osquery",
  "phantom-sensor-suricata",
  "phantom-sensor-wazuh",
  "phantom-storage",

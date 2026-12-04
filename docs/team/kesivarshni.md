@@ -17,9 +17,9 @@ Source: [architecture §21.2](../PHANTOM_Complete_Architecture.md#212-tasks-by-m
 
 ## P2: host state and runtime
 
-- [ ] osquery on the lab VM; scheduled queries; check whether the `iptables` table works on this host.
-- [ ] Verification queries for the controller; hand them to Kishanth.
-- [ ] osquery adapter and fixtures.
+- [ ] osquery on the lab VM; scheduled queries; check whether the `iptables` table works on this host (config and compatibility check added in `sensors/osquery/`; live VM validation pending).
+- [ ] Verification queries for the controller; hand them to Kishanth (`phantom-sensor-osquery::verify` implemented; Rust compilation/tests blocked on Windows host by `os error 4551`).
+- [ ] osquery adapter and fixtures (`phantom-sensor-osquery`, `tests/fixtures/osquery/`, worker `osquery-results` source implemented; Rust tests blocked on Windows host by `os error 4551`, live capture pending).
 - [ ] Falco with JSON file output, no responses, honeypot shell exception.
 - [ ] Falco adapter and fixtures.
 - [ ] **Done when:** controller verification uses osquery results, and a shell in a non-honeypot container appears in PHANTOM.
