@@ -92,6 +92,10 @@ for (const [theme, vars] of [
     ['risk-medium', 0.12],
     ['risk-high', 0.12],
     ['risk-critical', 0.12],
+    ['action-success', 0.12],
+    ['action-failed', 0.12],
+    ['action-uncertain', 0.12],
+    ['action-rejected', 0.12],
   ];
 
   for (const [token, amount] of badgeGroups) {

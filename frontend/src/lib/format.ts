@@ -9,6 +9,7 @@ import type {
   EventQuality,
   EventType,
   EvidenceType,
+  ExecutionStatus,
   GraphNodeKind,
   PhantomEvent,
   RiskLevel,
@@ -60,6 +61,15 @@ export const CONFIDENCE_TIER_LABELS: Record<ConfidenceTier, string> = {
   tentative: 'Tentative',
   moderate: 'Moderate',
   high: 'High',
+};
+
+export const ACTION_STATUS_LABELS: Record<ExecutionStatus, string> = {
+  pending: 'Pending',
+  rejected: 'Rejected',
+  executing: 'Executing',
+  success: 'Verified success',
+  failed: 'Failed',
+  uncertain: 'Uncertain',
 };
 
 /** Documented confidence words: Tentative < 0.70, Moderate 0.70–0.85, High ≥ 0.85. */

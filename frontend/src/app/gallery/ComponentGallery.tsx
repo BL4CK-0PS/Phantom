@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { ActionStatus } from '../../components/ActionStatus';
 import { CommandText } from '../../components/CommandText';
 import { ConfidenceIndicator } from '../../components/ConfidenceIndicator';
 import { CorrelationBadge } from '../../components/CorrelationBadge';
@@ -226,6 +227,21 @@ export function ComponentGallery() {
           description="Shape plus label always identify a node; colour only reinforces it."
         >
           <GraphLegend />
+        </GallerySection>
+
+        <GallerySection
+          id="gallery-actions"
+          title="Controller action status"
+          description="Success, failure, uncertainty and rejection differ by glyph, border style and label — never by colour alone."
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <ActionStatus status="success" verifiedAt="2026-12-04T06:00:49.000Z" />
+            <ActionStatus status="failed" verifiedAt="2026-12-04T06:00:50.000Z" />
+            <ActionStatus status="uncertain" />
+            <ActionStatus status="rejected" />
+            <ActionStatus status="executing" />
+            <ActionStatus status="pending" />
+          </div>
         </GallerySection>
 
         <GallerySection

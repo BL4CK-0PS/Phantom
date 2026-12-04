@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export type WorkspaceView = 'investigation' | 'gallery';
+export type WorkspaceView =
+  'dashboard' | 'investigation' | 'environment' | 'controller' | 'reports' | 'gallery';
+
+const NON_DEFAULT_VIEWS: ReadonlySet<string> = new Set([
+  'dashboard',
+  'environment',
+  'controller',
+  'reports',
+  'gallery',
+]);
 
 export interface WorkspaceSelection {
   view: WorkspaceView;
@@ -12,8 +21,11 @@ export interface WorkspaceSelection {
 
 function readSelection(): WorkspaceSelection {
   const params = new URLSearchParams(window.location.search);
+  const rawView = params.get('view');
+  const view: WorkspaceView =
+    rawView && NON_DEFAULT_VIEWS.has(rawView) ? (rawView as WorkspaceView) : 'investigation';
   return {
-    view: params.get('view') === 'gallery' ? 'gallery' : 'investigation',
+    view,
     eventId: params.get('event') ?? undefined,
     edgeId: params.get('edge') ?? undefined,
   };
@@ -21,7 +33,7 @@ function readSelection(): WorkspaceSelection {
 
 function writeSelection(selection: WorkspaceSelection): void {
   const params = new URLSearchParams(window.location.search);
-  if (selection.view === 'gallery') params.set('view', 'gallery');
+  if (selection.view !== 'investigation') params.set('view', selection.view);
   else params.delete('view');
   if (selection.eventId) params.set('event', selection.eventId);
   else params.delete('event');

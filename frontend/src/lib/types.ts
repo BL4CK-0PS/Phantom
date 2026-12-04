@@ -148,6 +148,9 @@ export interface SensorHealth {
   sensor: SensorKind;
   status: SensorHealthStatus;
   lastSeen?: string;
+  instanceName?: string;
+  adapterVersion?: string;
+  lastHealthAt?: string;
 }
 
 export interface Enrichment {
@@ -156,6 +159,113 @@ export interface Enrichment {
   mispEventIds: string[];
   tags: string[];
   lookedUpAt: string;
+}
+
+/** Policy execution statuses from `crates/phantom-domain/src/policy.rs`. */
+export type ExecutionStatus =
+  'pending' | 'rejected' | 'executing' | 'success' | 'failed' | 'uncertain';
+
+export interface InvestigationSummaryItem {
+  id: string;
+  title: string;
+  status: 'open' | 'closed';
+  preserved: boolean;
+  createdAt: string;
+  updatedAt: string;
+  eventCount: number;
+  riskScore: number | null;
+  riskLevel: RiskLevel | null;
+  /** Kept strictly separate from `riskScore`. */
+  confidence: number | null;
+}
+
+export interface DashboardOverviewData {
+  eventsLast24h: number;
+  quarantinedLast24h: number;
+  openInvestigations: number;
+  actionsLast24h: number;
+  sensors: SensorHealth[];
+  activeInvestigations: InvestigationSummaryItem[];
+}
+
+export type AssetKind = 'host' | 'service' | 'decoy';
+
+export interface AssetItem {
+  id: string;
+  orgId?: string;
+  kind: AssetKind;
+  name: string;
+  address?: string;
+  profile?: string;
+  state?: string;
+  synthetic: boolean;
+}
+
+export interface AssetRelationshipItem {
+  id: string;
+  fromAssetId: string;
+  toAssetId: string;
+  kind: string;
+  createdAt: string;
+}
+
+export interface FirewallStateItem {
+  assetId: string;
+  profileId?: string;
+  profileVersion?: number;
+  appliedByExecutionId?: string;
+  verifiedAt?: string;
+  verification: Record<string, unknown>;
+}
+
+export interface PolicyItem {
+  id: string;
+  version: number;
+  name: string;
+  condition: {
+    minRiskLevel?: RiskLevel;
+    minConfidence?: number;
+    requiresEventTypes: EventType[];
+  };
+  actionSummary: string;
+  cooldownSecs: number;
+  maxExecutions: number;
+  enabled: boolean;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface SafetyCheckItem {
+  name: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface PolicyExecutionItem {
+  id: string;
+  policyId: string;
+  policyVersion: number;
+  investigationId: string;
+  idempotencyKey: string;
+  triggerEventIds: string[];
+  actionSummary: string;
+  status: ExecutionStatus;
+  safetyChecks: SafetyCheckItem[];
+  verificationResult?: {
+    result: string;
+    detail: Record<string, unknown>;
+  };
+  startedAt: string;
+  finishedAt?: string;
+}
+
+export interface AuditRecordItem {
+  id: string;
+  at: string;
+  actor: string;
+  action: string;
+  target: string;
+  details: Record<string, unknown>;
 }
 
 /** Graph node kinds from architecture §5.5. */

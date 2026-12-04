@@ -298,6 +298,54 @@
     background-color: transparent;
   }
 
+  /* ---- Action status ---------------------------------------------------- */
+
+  .action-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border: 1px solid;
+    border-radius: 0.375rem;
+    padding: 0.0625rem 0.4375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+
+  .action-status--success {
+    color: var(--action-success);
+    border-color: var(--action-success);
+    background-color: color-mix(in srgb, var(--action-success) 12%, var(--surface-raised));
+  }
+
+  .action-status--failed {
+    color: var(--action-failed);
+    border-color: var(--action-failed);
+    background-color: color-mix(in srgb, var(--action-failed) 12%, var(--surface-raised));
+  }
+
+  .action-status--uncertain {
+    color: var(--action-uncertain);
+    border-style: dashed;
+    border-color: var(--action-uncertain);
+    background-color: color-mix(in srgb, var(--action-uncertain) 12%, var(--surface-raised));
+  }
+
+  .action-status--rejected {
+    color: var(--action-rejected);
+    border-color: var(--action-rejected);
+    background-color: color-mix(in srgb, var(--action-rejected) 12%, var(--surface-raised));
+  }
+
+  .action-status--pending,
+  .action-status--executing {
+    color: var(--text-muted);
+    border-style: dotted;
+    border-color: var(--border);
+    background-color: var(--surface-raised);
+  }
+
   /* ---- Quality flags ---------------------------------------------------- */
 
   .quality-flag {

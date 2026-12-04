@@ -2,15 +2,48 @@ import { useTheme } from './app/useTheme';
 import { useWorkspaceSelection, type WorkspaceView } from './app/useWorkspaceSelection';
 import { InvestigationPreview } from './app/InvestigationPreview';
 import { ComponentGallery } from './app/gallery/ComponentGallery';
+import { ControllerScreen } from './features/controller/ControllerScreen';
+import { DashboardScreen } from './features/dashboard/DashboardScreen';
+import { EnvironmentScreen } from './features/environment/EnvironmentScreen';
+import {
+  previewAssetRelationships,
+  previewAssets,
+  previewAttackContext,
+  previewAuditRecords,
+  previewBlockedEvents,
+  previewDashboard,
+  previewEnrichment,
+  previewEvents,
+  previewExecutions,
+  previewFirewallStates,
+  previewGraph,
+  previewInvestigation,
+  previewPolicies,
+  previewReportSummary,
+  previewRisk,
+} from './features/preview/previewScreens';
+import { ReportsScreen } from './features/reports/ReportsScreen';
 
 const NAV_LINKS: { view: WorkspaceView; label: string; href: string }[] = [
+  { view: 'dashboard', label: 'Dashboard', href: '?view=dashboard' },
   { view: 'investigation', label: 'Investigation', href: '?' },
+  { view: 'environment', label: 'Environment', href: '?view=environment' },
+  { view: 'controller', label: 'Controller', href: '?view=controller' },
+  { view: 'reports', label: 'Reports', href: '?view=reports' },
   { view: 'gallery', label: 'Component gallery', href: '?view=gallery' },
 ];
 
 function App() {
   const { theme, toggleTheme } = useTheme();
   const { selection, showView, selectEvent, selectEdge } = useWorkspaceSelection();
+
+  const openInvestigation = (eventId?: string) => {
+    if (eventId) {
+      selectEvent(eventId);
+    } else {
+      showView('investigation');
+    }
+  };
 
   return (
     <div className="bg-surface text-text flex min-h-screen flex-col">
@@ -23,7 +56,7 @@ function App() {
             </span>
           </div>
 
-          <nav aria-label="Sections" className="ml-auto flex items-center gap-1">
+          <nav aria-label="Sections" className="ml-auto flex flex-wrap items-center gap-1">
             {NAV_LINKS.map((link) => {
               const current = selection.view === link.view;
               return (
@@ -62,6 +95,46 @@ function App() {
       <main className="mx-auto flex min-h-0 w-full max-w-[110rem] flex-1 flex-col px-3 py-3">
         {selection.view === 'gallery' ? (
           <ComponentGallery />
+        ) : selection.view === 'dashboard' ? (
+          <DashboardScreen
+            overview={previewDashboard}
+            recentEvents={previewEvents}
+            recentExecutions={previewExecutions}
+            isSyntheticPreview
+            onOpenInvestigation={openInvestigation}
+            onNavigate={(view) => showView(view)}
+          />
+        ) : selection.view === 'environment' ? (
+          <EnvironmentScreen
+            assets={previewAssets}
+            relationships={previewAssetRelationships}
+            firewallStates={previewFirewallStates}
+            blockedEvents={previewBlockedEvents}
+            isSyntheticPreview
+            onSelectEvent={selectEvent}
+          />
+        ) : selection.view === 'controller' ? (
+          <ControllerScreen
+            policies={previewPolicies}
+            executions={previewExecutions}
+            auditRecords={previewAuditRecords}
+            isSyntheticPreview
+            onSelectEvidence={selectEvent}
+          />
+        ) : selection.view === 'reports' ? (
+          <ReportsScreen
+            investigation={previewInvestigation}
+            summaryItems={previewReportSummary}
+            attackContext={previewAttackContext}
+            graph={previewGraph}
+            events={previewEvents}
+            sensors={previewDashboard.sensors}
+            risk={previewRisk}
+            enrichment={previewEnrichment}
+            quarantinedCount={previewDashboard.quarantinedLast24h}
+            isSyntheticPreview
+            onSelectEvent={selectEvent}
+          />
         ) : (
           <InvestigationPreview
             selection={selection}
@@ -73,7 +146,7 @@ function App() {
 
       <footer className="border-border-subtle border-t px-3 py-1.5">
         <p className="text-text-muted mx-auto w-full max-w-[110rem] text-[0.6875rem]">
-          Preview build · hand-written fixture data, no API connected. Not operational evidence.
+          Preview build · synthetic fixture data, no API connected. Not operational evidence.
         </p>
       </footer>
     </div>
