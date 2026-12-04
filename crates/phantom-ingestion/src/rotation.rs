@@ -138,7 +138,10 @@ fn is_rotated_sibling(name: &str, candidate: &str) -> bool {
     if stem.is_empty() || ext.is_empty() {
         return false;
     }
-    let Some(body) = candidate.strip_suffix(ext).and_then(|s| s.strip_suffix('.')) else {
+    let Some(body) = candidate
+        .strip_suffix(ext)
+        .and_then(|s| s.strip_suffix('.'))
+    else {
         return false;
     };
     let Some(mid) = body.strip_prefix(stem) else {
