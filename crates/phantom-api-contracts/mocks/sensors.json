@@ -1,0 +1,41 @@
+{
+  "items": [
+    {
+      "adapter_version": "0.1.0",
+      "id": "blackspider-01",
+      "instance_name": "blackspider on lab-gw",
+      "kind": "blackspider",
+      "last_event_at": "2026-12-04T06:00:43Z",
+      "last_health_at": "2026-12-04T06:01:00Z",
+      "status": "ok"
+    },
+    {
+      "adapter_version": "0.1.0",
+      "id": "suricata-01",
+      "instance_name": "suricata on lab-gw",
+      "kind": "suricata",
+      "last_event_at": "2026-12-04T06:00:42Z",
+      "last_health_at": "2026-12-04T06:01:00Z",
+      "status": "ok"
+    },
+    {
+      "adapter_version": "0.1.0",
+      "id": "zeek-01",
+      "instance_name": "zeek on lab-gw",
+      "kind": "zeek",
+      "last_event_at": "2026-12-04T05:50:00Z",
+      "last_health_at": "2026-12-04T06:01:00Z",
+      "status": "degraded"
+    },
+    {
+      "adapter_version": "0.1.0",
+      "id": "wazuh-01",
+      "instance_name": "wazuh on lab-gw",
+      "kind": "wazuh",
+      "last_event_at": "2026-12-04T05:00:00Z",
+      "last_health_at": "2026-12-04T06:01:00Z",
+      "status": "unknown"
+    }
+  ],
+  "next_cursor": null
+}
