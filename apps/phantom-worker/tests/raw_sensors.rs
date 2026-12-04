@@ -322,6 +322,11 @@ fn health_rules_cover_ok_degraded_down_unknown_and_stale() {
 
 #[test]
 fn osquery_source_builds_and_processes_fixtures_without_affecting_other_sources() {
+    let tail = |offset: u64, text: &str| phantom_ingestion::TailLine {
+        offset,
+        text: text.to_owned(),
+        oversized: false,
+    };
     let sources = build_sources(vec![
         src(
             "suricata-01",
@@ -345,13 +350,31 @@ fn osquery_source_builds_and_processes_fixtures_without_affecting_other_sources(
         .map(str::to_owned)
         .collect();
     assert_eq!(dup_lines.len(), 2);
-    let phantom_ingestion::LineOutcome::Accepted { events: e1, .. } =
-        phantom_ingestion::process_line(sources[1].adapter.as_ref(), "osquery-01", "osqueryd.results.log", &tail_line(&dup_lines[0]))
+    let t0 = tail(0, &dup_lines[0]);
+    let t1 = tail(1, &dup_lines[1]);
+    let phantom_ingestion::LineOutcome::Accepted {
+        raw: r1,
+        events: e1,
+        ..
+    } = phantom_ingestion::process_line(
+        sources[1].adapter.as_ref(),
+        "osquery-01",
+        "osqueryd.results.log",
+        &t0,
+    )
     else {
         panic!("expected accepted");
     };
+    assert_eq!(r1.sensor_id, "osquery-01");
+    assert_eq!(r1.source_file, "osqueryd.results.log");
+    assert_eq!(r1.source_offset, 0);
     let phantom_ingestion::LineOutcome::Accepted { events: e2, .. } =
-        phantom_ingestion::process_line(sources[1].adapter.as_ref(), "osquery-01", "osqueryd.results.log", &tail_line(&dup_lines[1]))
+        phantom_ingestion::process_line(
+            sources[1].adapter.as_ref(),
+            "osquery-01",
+            "osqueryd.results.log",
+            &t1,
+        )
     else {
         panic!("expected accepted");
     };
@@ -359,13 +382,14 @@ fn osquery_source_builds_and_processes_fixtures_without_affecting_other_sources(
 
     let unsup = fixture("osquery/iptables-unsupported.jsonl");
     let line = unsup.lines().find(|l| !l.trim().is_empty()).expect("line");
+    let t_unsup = tail(0, line);
     assert!(matches!(
-        phantom_ingestion::process_line(sources[1].adapter.as_ref(), "osquery-01", "osqueryd.results.log", &tail_line(line)),
+        phantom_ingestion::process_line(
+            sources[1].adapter.as_ref(),
+            "osquery-01",
+            "osqueryd.results.log",
+            &t_unsup,
+        ),
         phantom_ingestion::LineOutcome::Quarantined { .. }
     ));
-}
-
-/// One fixture line as the tailer would deliver it (`process_line` takes a `TailLine`).
-fn tail_line(text: &str) -> phantom_ingestion::TailLine {
-    phantom_ingestion::TailLine { offset: 0, text: text.to_owned(), oversized: false }
 }
