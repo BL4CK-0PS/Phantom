@@ -387,19 +387,18 @@ fn insert_if_present(
     }
 }
 
+struct ValidatedSysmonDoc {
+    doc: ParsedSysmonEvent,
+    event_id: u32,
+    computer: String,
+    record_id: String,
+    timestamp: DateTime<Utc>,
+    source_time_raw: String,
+}
+
 fn parse_validated_doc(
     record: &RawRecord<'_>,
-) -> Result<
-    Option<(
-        ParsedSysmonEvent,
-        u32,
-        String,
-        String,
-        DateTime<Utc>,
-        String,
-    )>,
-    NormalizeError,
-> {
+) -> Result<Option<ValidatedSysmonDoc>, NormalizeError> {
     let obj = as_object(record.payload)?;
     let raw = req_str(obj, "raw")?;
     let envelope_program = opt_str(obj, "program")?;
@@ -435,8 +434,15 @@ fn parse_validated_doc(
         .ok_or(NormalizeError::MissingField("System.EventRecordID"))?
         .to_owned();
 
-    let (ts, ts_raw) = parse_sysmon_timestamp(&doc)?;
-    Ok(Some((doc, event_id, computer, record_id, ts, ts_raw)))
+    let (timestamp, source_time_raw) = parse_sysmon_timestamp(&doc)?;
+    Ok(Some(ValidatedSysmonDoc {
+        doc,
+        event_id,
+        computer,
+        record_id,
+        timestamp,
+        source_time_raw,
+    }))
 }
 
 impl Adapter for SysmonAdapter {
@@ -449,8 +455,14 @@ impl Adapter for SysmonAdapter {
     }
 
     fn normalize(&self, record: &RawRecord<'_>) -> Result<Vec<NormalizedEvent>, NormalizeError> {
-        let Some((doc, event_id, computer, record_id, timestamp, source_time_raw)) =
-            parse_validated_doc(record)?
+        let Some(ValidatedSysmonDoc {
+            doc,
+            event_id,
+            computer,
+            record_id,
+            timestamp,
+            source_time_raw,
+        }) = parse_validated_doc(record)?
         else {
             return Ok(vec![]);
         };
@@ -553,7 +565,12 @@ impl Adapter for SysmonAdapter {
     }
 
     fn observe_health(&self, record: &RawRecord<'_>) -> Option<HealthObservation> {
-        let (_, event_id, computer, _, observed_at, _) = parse_validated_doc(record).ok()??;
+        let ValidatedSysmonDoc {
+            event_id,
+            computer,
+            timestamp: observed_at,
+            ..
+        } = parse_validated_doc(record).ok()??;
         let mut details = Map::new();
         details.insert("computer".into(), json!(computer));
         details.insert("event_id".into(), json!(event_id));

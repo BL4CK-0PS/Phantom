@@ -17,14 +17,13 @@ use std::path::Path;
 use chrono::{DateTime, Utc};
 use phantom_domain::fingerprint::{dedup_key, dedup_key_from_record};
 use phantom_domain::{EventType, EvidenceType, NetworkInfo, NormalizedEvent, RuleInfo, SensorKind};
-use phantom_ingestion::{
-    Adapter, HealthObservation, NormalizeError, RawRecord, parse_timestamp, raw_time_text,
-};
+use phantom_ingestion::adapter::{parse_timestamp, raw_time_text};
+use phantom_ingestion::{Adapter, HealthObservation, NormalizeError, RawRecord};
 use phantom_sensor_util::fields::{
     Obj, as_object, copy_if_present, opt_ip, opt_port, opt_str, opt_u64, req_str,
 };
 use phantom_sensor_util::time::parse_sensor_time;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, json};
 
 pub const ADAPTER_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -132,7 +131,7 @@ fn parse_capture_loss_fields(rec: &Obj) -> Result<(f64, Option<u64>), NormalizeE
 
 fn extract_network(rec: &Obj, kind: ZeekLogKind) -> Result<Option<NetworkInfo>, NormalizeError> {
     let mut src_ip = opt_ip(rec, "id.orig_h")?;
-    let mut src_port = opt_port(rec, "id.orig_p")?;
+    let src_port = opt_port(rec, "id.orig_p")?;
     let mut dst_ip = opt_ip(rec, "id.resp_h")?;
     let mut dst_port = opt_port(rec, "id.resp_p")?;
 

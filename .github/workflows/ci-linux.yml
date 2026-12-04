@@ -32,25 +32,8 @@ jobs:
           cargo --version
           cargo fmt --version
 
-      - name: Check formatting on osquery and falco sensor crates
-        run: cargo fmt -p phantom-sensor-osquery -p phantom-sensor-falco -- --check
-
-      - name: Check osquery and falco sensor crates
-        run: cargo check -p phantom-sensor-osquery -p phantom-sensor-falco --all-targets
-
-      - name: Run phantom-sensor-osquery unit and fixture tests
-        run: cargo test -p phantom-sensor-osquery -- --nocapture
-
-      - name: Run phantom-sensor-falco unit and fixture tests
-        run: cargo test -p phantom-sensor-falco -- --nocapture
-
-      - name: Run Clippy on osquery and falco crates (-D warnings)
-        run: cargo clippy -p phantom-sensor-osquery -p phantom-sensor-falco --all-targets -- -D warnings
-
-      - name: Validate osquery and falco sensor configs (Python unit tests)
-        run: |
-          python3 -m unittest discover -s sensors/osquery/tests -v
-          python3 -m unittest discover -s sensors/falco/tests -v
+      - name: Check formatting on sensor crates (osquery, falco, zeek, sysmon)
+        run: cargo fmt -p phantom-sensor-osquery -p phantom-sensor-falco -p phantom-sensor-zeek -p phantom-sensor-sysmon -- --check
 
       - name: Check workspace formatting (cargo fmt --all -- --check)
         id: fmt_all
@@ -60,21 +43,36 @@ jobs:
       - name: Check workspace targets (cargo check --workspace --all-targets)
         run: cargo check --workspace --all-targets
 
+      - name: Run phantom-sensor-zeek unit and fixture tests
+        run: cargo test -p phantom-sensor-zeek -- --nocapture
+
+      - name: Run phantom-sensor-sysmon unit and fixture tests
+        run: cargo test -p phantom-sensor-sysmon -- --nocapture
+
+      - name: Run phantom-sensor-osquery unit and fixture tests
+        run: cargo test -p phantom-sensor-osquery -- --nocapture
+
+      - name: Run phantom-sensor-falco unit and fixture tests
+        run: cargo test -p phantom-sensor-falco -- --nocapture
+
       - name: Run phantom-worker unit and non-DB integration tests
-        if: ${{ !cancelled() }}
         run: |
           cargo test -p phantom-worker --lib -- --nocapture
           cargo test -p phantom-worker --test raw_sensors -- --nocapture
+          cargo test -p phantom-worker --test zeek_sysmon -- --nocapture
 
       - name: Run full workspace unit tests (cargo test --workspace)
-        if: ${{ !cancelled() }}
         run: cargo test --workspace -- --nocapture
 
       - name: Run Clippy across workspace (cargo clippy --workspace --all-targets -- -D warnings)
-        if: ${{ !cancelled() }}
         run: cargo clippy --workspace --all-targets -- -D warnings
 
-      - name: Report formatting gate status
-        if: steps.fmt_all.outcome == 'failure'
+      - name: Validate osquery and falco sensor configs (Python unit tests)
         run: |
-          echo "::notice::cargo fmt --all -- --check exited non-zero (pre-existing unformatted workspace files outside osquery/falco)."
+          python3 -m unittest discover -s sensors/osquery/tests -v
+          python3 -m unittest discover -s sensors/falco/tests -v
+
+      - name: Report formatting gate status
+        if: ${{ !cancelled() && steps.fmt_all.outcome == 'failure' }}
+        run: |
+          echo "::notice::cargo fmt --all -- --check exited non-zero (pre-existing unformatted workspace files outside P2 sensor crates)."
