@@ -28,8 +28,19 @@ Zeek turns lab-bridge traffic into structured protocol logs. It answers "what co
    redef Site::local_nets += { 172.30.99.0/24 };
    ```
    *Verify* these script paths against the installed Zeek version. Community ID logging is built in to recent releases.
-3. Decide on rotation. Run under `zeekctl`, or set `Log::default_rotation_interval` and `Log::default_rotation_dir`. The adapter must follow whichever scheme you choose.
-4. Check it works: connect to the decoy from the simulator, then confirm that `conn.log` has a record with a `community_id` matching Suricata's `flow` record for the same connection.
+3. Decide on rotation. Set `Log::default_rotation_interval = 1 hr;` without moving rotated files into a subdirectory (`sensors/zeek/deploy/site/local.zeek`), so `phantom_ingestion::rotation::read_following_rotation` can drain rotated files (`conn.<ts>.log`) in the same directory before advancing to the new active log.
+4. Reference deployment files live in `sensors/zeek/deploy/compose.yaml` and `sensors/zeek/deploy/site/local.zeek`.
+5. Check it works: connect to the decoy from the simulator, then confirm that `conn.log` has a record with a `community_id` matching Suricata's `flow` record for the same connection.
+
+## Worker configuration
+
+Configure each Zeek JSON log stream in `PHANTOM_SOURCES` (`apps/phantom-worker`):
+
+```text
+zeek-conn=zeek:zeek-json:/logs/conn.log;zeek-dns=zeek:zeek-json:/logs/dns.log;zeek-http=zeek:zeek-json:/logs/http.log;zeek-ssl=zeek:zeek-json:/logs/ssl.log;zeek-ssh=zeek:zeek-json:/logs/ssh.log;zeek-notice=zeek:zeek-json:/logs/notice.log;zeek-loss=zeek:zeek-capture-loss:/logs/capture_loss.log
+```
+
+`zeek-capture-loss` marks `capture_loss.log` as a periodic health source (no events emitted; `observe_health` reports `percent_lost` and `gaps`), whereas traffic logs (`zeek-json`) stay non-periodic so idle periods report `unknown` rather than falsely marking Zeek `down`.
 
 ## Logs PHANTOM reads
 
@@ -45,9 +56,9 @@ Zeek turns lab-bridge traffic into structured protocol logs. It answers "what co
 
 `ssh.log`'s `auth_success` is Zeek's guess from encrypted traffic, not an observed login. Store it in `data` labeled as heuristic. BlackSpider's `auth_events.jsonl` is the authority for logins.
 
-## Adapter
+## Adapter (`crates/phantom-sensor-zeek`)
 
-- Use `uid` + log name + `ts` as the dedup key (`uid` alone for `conn.log`).
-- Keep the original `ts` string in `source_time_raw`.
-- Copy `community_id` and the 5-tuple into `network`; the `id.orig_h`, `id.orig_p`, `id.resp_h`, `id.resp_p` fields map to `src_ip`, `src_port`, `dst_ip`, `dst_port`.
-- Fixtures: one simulator session's `conn`, `ssh` and `dns` lines, plus a `capture_loss` line.
+- Dedup keys use `phantom_domain::fingerprint`: `[uid]` for `conn.log`, `[uid, "<proto>", ts]` for `dns`/`http`/`ssl`/`ssh`, and `dedup_key_from_record` for `notice.log`.
+- Keep the original `ts` string in `source_time_raw`; parse RFC 3339, ISO-8601 offsets, and decimal epoch numbers without `f64` rounding loss.
+- Copy `community_id` and the 5-tuple into `network` (`id.orig_h`/`id.orig_p`/`id.resp_h`/`id.resp_p`, or `src`/`dst`/`p` on `notice.log`); reject invalid IPs or out-of-range ports explicitly so malformed records are quarantined.
+- Fixtures (`tests/fixtures/zeek/`): `conn.log`, `dns.log`, `http.log`, `ssl.log`, `ssh.log`, `notice.log`, `capture_loss.log`, `duplicate.jsonl`, and `malformed.jsonl`.
