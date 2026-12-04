@@ -89,3 +89,12 @@ Read `alerts.json` (one JSON alert per line).
 - `agent.name` identifies the host. Map it to `asset_id` only through the explicit asset registry.
 - Health: report agent connection state (`/var/ossec/bin/agent_control -l` on the manager) and the last alert time.
 - Fixtures: a syscheck alert, a UFW alert and one ordinary log alert.
+
+## Implementation in this repository
+
+- Deployment: `sensors/wazuh/deploy/` (decoder and rules 100100/100101, manager and agent fragments, `check_ossec_conf.py`). File-integrity monitoring watches decoy paths only: every FIM alert opens its own investigation.
+- Adapter: `crates/phantom-sensor-wazuh`. Worker source: `<id>=wazuh:wazuh-alerts:<path to alerts.json>`. Dedup key `dedup_key(Wazuh, [alert id])`.
+- **Time basis.** An alert's `timestamp` is when the manager processed the line. If `full_log` starts with an ISO 8601 time with an offset, that is used as the event time and the manager time is kept in `data.manager_timestamp`. A classic syslog time (no year, no zone) cannot be placed reliably: the event keeps the manager time, `data.time_basis = "manager_processing"`, and the quality flag `timestamp_basis` tells the UI.
+- `BLACKSPIDER_EGRESS_DROP` lines are quarantined (raw kept) until the firewall-log ownership above is decided.
+- Not yet verified with a real manager (`sensors/wazuh/tests/validate-logtest.sh` needs the `wazuh/wazuh-manager:4.14.11` image).
+- Wazuh's own archive rotation (`logs/alerts/<year>/<month>/`, compressed) is not followed by the worker's tailer.

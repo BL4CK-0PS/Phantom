@@ -2,3 +2,7 @@
 .ruff_cache/
 .env
 .env.*
+# Dharshan sensor components
+sensors/target/
+*.local.env
+sensors/arkime/deploy/config.ini

@@ -81,3 +81,11 @@ SSH is encrypted, so Suricata sees SSH banners and connection metadata, not the 
 - Copy `community_id`, `flow_id` and the 5-tuple into `network`.
 - Report `stats.capture.kernel_drops` as `capture_drops`. Dropped packets mean missing evidence; show it.
 - Fixtures: record `eve.json` lines from one simulator session (alert, flow, ssh, stats) and commit them under the adapter's test fixtures.
+
+## Implementation in this repository
+
+- Deployment: `sensors/suricata/deploy/` (`phantom.yaml` is loaded with `--include`, which **replaces** whole top-level sections on Suricata 8.0.8, so it carries complete `vars` and `outputs`). Validation: `sensors/suricata/tests/validate-config.sh`.
+- Adapter: `crates/phantom-sensor-suricata` (`phantom_ingestion::Adapter`). Worker source: `<id>=suricata:suricata-eve:<path to eve.json>`.
+- Dedup keys use `phantom_domain::fingerprint`: alert `[flow_id, signature_id, timestamp]`, flow `[flow_id, "flow"]`, others the record's canonical JSON.
+- `stats` lines produce no event; capture drops are reported to `sensor_health` (drops > 0 = degraded).
+- Rotation: rename-based logrotate (`delaycompress`) is followed by the worker; compressed copies are not read.

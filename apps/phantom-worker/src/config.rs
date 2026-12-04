@@ -12,15 +12,31 @@ use phantom_domain::SensorKind;
 pub enum SourceFormat {
     /// Lines are already schema-v1 normalized events (replay adapter).
     Canonical,
+    /// Raw Suricata EVE JSON (`phantom-sensor-suricata`). REVIEW(Kishanth): added by Dharshan.
+    SuricataEve,
+    /// Raw Wazuh `alerts.json` (`phantom-sensor-wazuh`). REVIEW(Kishanth): added by Dharshan.
+    WazuhAlerts,
 }
 
 impl SourceFormat {
-    pub const SUPPORTED: &'static str = "canonical";
+    pub const SUPPORTED: &'static str = "canonical, suricata-eve, wazuh-alerts";
 
     fn parse(s: &str) -> Option<Self> {
         match s {
             "canonical" => Some(SourceFormat::Canonical),
+            "suricata-eve" => Some(SourceFormat::SuricataEve),
+            "wazuh-alerts" => Some(SourceFormat::WazuhAlerts),
             _ => None,
+        }
+    }
+
+    /// A raw sensor format may only be read as that sensor, so a misconfigured
+    /// source cannot store one sensor's evidence under another's name.
+    fn allowed_for(self, kind: SensorKind) -> bool {
+        match self {
+            SourceFormat::Canonical => true,
+            SourceFormat::SuricataEve => kind == SensorKind::Suricata,
+            SourceFormat::WazuhAlerts => kind == SensorKind::Wazuh,
         }
     }
 }
@@ -72,6 +88,9 @@ pub fn parse_sources(spec: &str) -> Result<Vec<SourceConfig>, String> {
         let kind = SensorKind::from_str(kind.trim()).map_err(|_| format!("source {entry:?}: unknown sensor kind {kind:?}"))?;
         let format = SourceFormat::parse(format.trim())
             .ok_or_else(|| format!("source {entry:?}: unknown format {format:?}; supported: {}", SourceFormat::SUPPORTED))?;
+        if !format.allowed_for(kind) {
+            return Err(format!("source {entry:?}: format cannot be read as sensor kind {kind}"));
+        }
         let path = PathBuf::from(path.trim());
         if path.as_os_str().is_empty() {
             return Err(format!("source {entry:?}: empty path"));
@@ -119,6 +138,16 @@ mod tests {
         assert!(parse_sources("x=zeek:pcap:/a").is_err(), "unknown format");
         assert!(parse_sources("Bad Id=zeek:canonical:/a").is_err(), "bad sensor id");
         assert!(parse_sources("x=zeek:canonical:/a;x=zeek:canonical:/a").is_err(), "duplicate");
+    }
+
+    #[test]
+    fn raw_sensor_formats_are_locked_to_their_sensor() {
+        let s = parse_sources("suricata-01=suricata:suricata-eve:/var/log/suricata/eve.json;wazuh-01=wazuh:wazuh-alerts:/var/ossec/logs/alerts/alerts.json")
+            .expect("valid");
+        assert_eq!(s[0].format, SourceFormat::SuricataEve);
+        assert_eq!(s[1].format, SourceFormat::WazuhAlerts);
+        assert!(parse_sources("x=zeek:suricata-eve:/a").is_err(), "EVE read as zeek");
+        assert!(parse_sources("x=suricata:wazuh-alerts:/a").is_err(), "alerts read as suricata");
     }
 
     #[test]

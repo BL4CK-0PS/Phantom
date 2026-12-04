@@ -1,0 +1,22 @@
+[package]
+name = "phantom-firewall-executor"
+description = "ApplyFirewallProfile executor and read-back verifier for the PHANTOM controller (Dharshan)"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+phantom-controller.workspace = true
+phantom-domain.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Compiles tests/real_iptables.rs. Only sensors/ufw/tests/run-executor-netns-test.sh
+# enables it, inside a throwaway container; never on a real host.
+netns-tests = []

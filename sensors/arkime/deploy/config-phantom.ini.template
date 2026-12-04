@@ -1,0 +1,18 @@
+# PHANTOM settings for Arkime's /opt/arkime/etc/config.ini, rendered by
+# render_config.py from environment variables. Merge these keys into the
+# [default] section that Arkime's own Configure script wrote; do not replace
+# the whole file. *Verify* every key name against the installed Arkime release
+# (docs/sensors/arkime.md marks them unverified).
+[default]
+# Search backend (OpenSearch/Elasticsearch). Never publish its port.
+elasticsearch=${ARKIME_SEARCH_URL}
+# Capture interface: BlackSpider's lab bridge.
+interface=${ARKIME_INTERFACE}
+pcapDir=${ARKIME_PCAP_DIR}
+# Delete the oldest PCAP before the disk fills (number of GB, or a percentage like 10%).
+freeSpaceG=${ARKIME_FREE_SPACE}
+# Viewer: bind to the analyst-zone address only (UFW / PHANTOM_DOCKER_IN restrict sources).
+viewHost=${ARKIME_VIEW_HOST}
+viewPort=8005
+# Secret used to protect viewer passwords and cookies. Keep the rendered file mode 600.
+passwordSecret=${ARKIME_PASSWORD_SECRET}

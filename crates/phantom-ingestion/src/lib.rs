@@ -4,9 +4,11 @@
 pub mod adapter;
 pub mod pipeline;
 pub mod replay;
+pub mod rotation;
 pub mod tailer;
 
-pub use adapter::{Adapter, NormalizeError, RawRecord};
+pub use adapter::{Adapter, HealthObservation, NormalizeError, RawRecord};
 pub use pipeline::{process_line, LineOutcome, RawEnvelope};
 pub use replay::ReplayAdapter;
-pub use tailer::{read_new_lines, Cursor, ReadBatch, ResetReason, TailLine};
+pub use rotation::{read_following_rotation, Followed};
+pub use tailer::{identity_of, read_new_lines, Cursor, ReadBatch, ResetReason, TailLine};

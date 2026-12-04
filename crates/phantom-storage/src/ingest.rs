@@ -137,6 +137,16 @@ pub async fn commit_batch(
     Ok(stats)
 }
 
+/// Registers a sensor without ingesting anything, so its health can be recorded
+/// before its first record arrives (e.g. its log file is missing). Same kind lock
+/// as [`commit_batch`].
+///
+/// REVIEW(Kishanth): added by Dharshan for sensor health (integration audit F5).
+pub async fn ensure_sensor(pool: &PgPool, sensor: SensorRegistration<'_>) -> Result<()> {
+    let mut conn = pool.acquire().await?;
+    register_sensor(&mut conn, sensor).await
+}
+
 /// Creates the sensor on first sight. A sensor ID may never change kind.
 async fn register_sensor(conn: &mut PgConnection, sensor: SensorRegistration<'_>) -> Result<()> {
     let kind: String = sqlx::query_scalar(
