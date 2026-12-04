@@ -1,0 +1,60 @@
+# PHANTOM Falco rules tuning and container runtime detections.
+# Install to /etc/falco/rules.d/phantom.yaml on the Linux lab VM.
+#
+# Detection-only: rules emit structured JSON alerts to /var/log/falco/events.json.
+# No automatic containment or shell/program side effects are configured here.
+
+# Honeypot shell exception: interactive attacker shells inside the BlackSpider
+# honeypot container are expected decoy telemetry captured by BlackSpider itself.
+# Keep all container-escape, privilege, and sensitive host-file rules active on it.
+# Note: verify the live container name via `docker ps` on the lab VM.
+- rule: Terminal shell in container
+  exceptions:
+    - name: phantom_honeypot
+      fields: [container.name]
+      comps: [=]
+      values:
+        - [honeypot]
+        - [blackspider]
+  override:
+    exceptions: append
+
+- rule: PHANTOM Sensitive Host Path Access from Container
+  desc: >
+    Detects a containerized process opening sensitive host credential or
+    runtime configuration files outside standard package maintenance.
+  condition: >
+    evt.type in (open, openat, openat2)
+    and evt.is_open_read = true
+    and container.id != host
+    and (
+      fd.name in (/etc/shadow, /etc/gshadow, /etc/sudoers)
+      or fd.name startswith /etc/sudoers.d/
+      or fd.name startswith /var/run/docker.sock
+      or fd.name startswith /root/.ssh/
+    )
+  output: >
+    PHANTOM sensitive host path read in container
+    (user=%user.name user_uid=%user.uid proc=%proc.name pid=%proc.pid
+    cmdline=%proc.cmdline file=%fd.name container_id=%container.id
+    container_name=%container.name image=%container.image.repository)
+  priority: WARNING
+  tags: [phantom, container, host_access, credential_access, T1003]
+
+- rule: PHANTOM Unexpected Outbound Connection from Lab Container
+  desc: >
+    Detects outbound TCP/UDP connect from network-utility or shell binaries
+    running inside a PHANTOM lab container for correlation with Suricata/UFW telemetry.
+  condition: >
+    evt.type = connect
+    and evt.dir = <
+    and container.id != host
+    and (fd.typechar = 4 or fd.typechar = 6)
+    and proc.name in (nc, ncat, netcat, curl, wget, socat, python, python3, bash, sh, dash)
+  output: >
+    PHANTOM container outbound connection by shell/tool
+    (proc=%proc.name pid=%proc.pid cmdline=%proc.cmdline
+    src=%fd.cip:%fd.cport dst=%fd.rip:%fd.rport proto=%fd.l4proto
+    container_id=%container.id container_name=%container.name)
+  priority: NOTICE
+  tags: [phantom, container, network_egress, execution, T1059, T1105]

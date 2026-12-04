@@ -1,0 +1,64 @@
+# Falco configuration for PHANTOM lab VM host (modern eBPF, detection-only JSON output).
+# Copy to /etc/falco/falco.yaml on the Linux lab VM.
+#
+# Safety rule: Falco is a passive detection & telemetry source only.
+# Never enable program_output, http_output, grpc responses, Falcosidekick, or Talon.
+
+engine:
+  kind: modern_ebpf
+  modern_ebpf:
+    cpus_for_each_buffer: 2
+    buf_size_preset: 4
+    drop_failed_exit: false
+
+rules_files:
+  - /etc/falco/falco_rules.yaml
+  - /etc/falco/falco_rules.local.yaml
+  - /etc/falco/rules.d
+
+watch_config_files: false
+
+json_output: true
+json_include_output_property: true
+json_include_tags_property: true
+json_include_message_property: false
+
+# ISO 8601 / RFC 3339 UTC timestamps required by PHANTOM's timestamp parser.
+time_format_iso_8601: true
+
+priority: debug
+
+buffered_outputs: false
+outputs_queue:
+  capacity: 0
+
+syscall_event_drops:
+  threshold: 0.1
+  actions:
+    - log
+    - alert
+  rate: 0.03333
+  max_burst: 1
+
+stdout_output:
+  enabled: true
+
+file_output:
+  enabled: true
+  keep_alive: false
+  filename: /var/log/falco/events.json
+
+syslog_output:
+  enabled: false
+
+program_output:
+  enabled: false
+
+http_output:
+  enabled: false
+
+grpc:
+  enabled: false
+
+grpc_output:
+  enabled: false

@@ -11,6 +11,7 @@ phantom-api-contracts.workspace = true
 phantom-arkime = { path = "../../crates/phantom-arkime" }
 phantom-firewall-executor = { path = "../../crates/phantom-firewall-executor" }
 phantom-misp = { path = "../../crates/phantom-misp" }
+phantom-sensor-falco = { path = "../../crates/phantom-sensor-falco" }
 phantom-sensor-osquery = { path = "../../crates/phantom-sensor-osquery" }
 phantom-sensor-suricata = { path = "../../crates/phantom-sensor-suricata" }
 phantom-sensor-wazuh = { path = "../../crates/phantom-sensor-wazuh" }

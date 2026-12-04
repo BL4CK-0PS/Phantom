@@ -18,10 +18,12 @@ pub enum SourceFormat {
     WazuhAlerts,
     /// Raw osquery `osqueryd.results.log` (`phantom-sensor-osquery`).
     OsqueryResults,
+    /// Raw Falco `events.json` (`phantom-sensor-falco`).
+    FalcoJson,
 }
 
 impl SourceFormat {
-    pub const SUPPORTED: &'static str = "canonical, suricata-eve, wazuh-alerts, osquery-results";
+    pub const SUPPORTED: &'static str = "canonical, suricata-eve, wazuh-alerts, osquery-results, falco-json";
 
     fn parse(s: &str) -> Option<Self> {
         match s {
@@ -29,6 +31,7 @@ impl SourceFormat {
             "suricata-eve" => Some(SourceFormat::SuricataEve),
             "wazuh-alerts" => Some(SourceFormat::WazuhAlerts),
             "osquery-results" => Some(SourceFormat::OsqueryResults),
+            "falco-json" => Some(SourceFormat::FalcoJson),
             _ => None,
         }
     }
@@ -41,6 +44,7 @@ impl SourceFormat {
             SourceFormat::SuricataEve => kind == SensorKind::Suricata,
             SourceFormat::WazuhAlerts => kind == SensorKind::Wazuh,
             SourceFormat::OsqueryResults => kind == SensorKind::Osquery,
+            SourceFormat::FalcoJson => kind == SensorKind::Falco,
         }
     }
 }
@@ -146,14 +150,16 @@ mod tests {
 
     #[test]
     fn raw_sensor_formats_are_locked_to_their_sensor() {
-        let s = parse_sources("suricata-01=suricata:suricata-eve:/var/log/suricata/eve.json;wazuh-01=wazuh:wazuh-alerts:/var/ossec/logs/alerts/alerts.json;osquery-01=osquery:osquery-results:/var/log/osquery/osqueryd.results.log")
+        let s = parse_sources("suricata-01=suricata:suricata-eve:/var/log/suricata/eve.json;wazuh-01=wazuh:wazuh-alerts:/var/ossec/logs/alerts/alerts.json;osquery-01=osquery:osquery-results:/var/log/osquery/osqueryd.results.log;falco-01=falco:falco-json:/var/log/falco/events.json")
             .expect("valid");
         assert_eq!(s[0].format, SourceFormat::SuricataEve);
         assert_eq!(s[1].format, SourceFormat::WazuhAlerts);
         assert_eq!(s[2].format, SourceFormat::OsqueryResults);
+        assert_eq!(s[3].format, SourceFormat::FalcoJson);
         assert!(parse_sources("x=zeek:suricata-eve:/a").is_err(), "EVE read as zeek");
         assert!(parse_sources("x=suricata:wazuh-alerts:/a").is_err(), "alerts read as suricata");
         assert!(parse_sources("x=wazuh:osquery-results:/a").is_err(), "osquery read as wazuh");
+        assert!(parse_sources("x=wazuh:falco-json:/a").is_err(), "falco read as wazuh");
     }
 
     #[test]

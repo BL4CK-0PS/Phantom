@@ -1,0 +1,8 @@
+{not valid json
+[1, 2, 3]
+{"priority":"Notice","rule":"Terminal shell in container","source":"syscall","output_fields":{"proc.pid":10}}
+{"time":"2026-12-04T06:05:12","priority":"Notice","rule":"Terminal shell in container","source":"syscall","output_fields":{"proc.pid":10}}
+{"time":"2026-12-04T06:05:12Z","priority":"Notice","source":"syscall","output_fields":{"proc.pid":10}}
+{"time":"2026-12-04T06:05:12Z","priority":"SuperCritical","rule":"Terminal shell in container","source":"syscall","output_fields":{"proc.pid":10}}
+{"time":"2026-12-04T06:05:12Z","priority":"Notice","rule":"Terminal shell in container","source":"syscall"}
+{"time":"2026-12-04T06:05:12Z","priority":"Notice","rule":"Terminal shell in container","source":"syscall","output_fields":{"proc.pid":"not-a-pid"}}
