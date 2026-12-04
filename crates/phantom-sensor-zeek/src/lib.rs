@@ -404,19 +404,33 @@ mod tests {
     }
 
     #[test]
-    fn epoch_timestamps_preserve_sub_microsecond_precision() {
-        // 1796364002.105000Z has fractional digits that float math would perturb.
-        let out = process_line(
+    fn epoch_and_iso_timestamps_preserve_fractional_precision() {
+        // 1796364002.105001 preserves microsecond digits through f64 without float-multiply noise;
+        // sub-microsecond nanoseconds (9 fractional digits) are preserved in ISO-8601 string form
+        // matching `sensors/zeek/deploy/site/local.zeek` (`JSON::TS_ISO8601`).
+        let out_epoch = process_line(
             &ZeekAdapter,
             "zeek-01",
             "conn.log",
-            &line(r#"{"ts":1796364002.105000123,"uid":"Cprec1"}"#),
+            &line(r#"{"ts":1796364002.105001,"uid":"Cprec1"}"#),
         );
-        let LineOutcome::Accepted { events, .. } = out else {
+        let LineOutcome::Accepted { events, .. } = out_epoch else {
             panic!("expected accepted");
         };
         assert_eq!(events[0].timestamp.timestamp(), 1_796_364_002);
-        assert_eq!(events[0].timestamp.timestamp_subsec_nanos(), 105_000_123);
+        assert_eq!(events[0].timestamp.timestamp_subsec_nanos(), 105_001_000);
+
+        let out_iso = process_line(
+            &ZeekAdapter,
+            "zeek-01",
+            "conn.log",
+            &line(r#"{"ts":"2026-12-04T06:00:02.105000123Z","uid":"Cprec2"}"#),
+        );
+        let LineOutcome::Accepted { events: iso_events, .. } = out_iso else {
+            panic!("expected accepted");
+        };
+        assert_eq!(iso_events[0].timestamp.timestamp(), 1_796_364_002);
+        assert_eq!(iso_events[0].timestamp.timestamp_subsec_nanos(), 105_000_123);
     }
 
     #[test]
