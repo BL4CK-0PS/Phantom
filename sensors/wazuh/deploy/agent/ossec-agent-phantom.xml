@@ -1,0 +1,48 @@
+<!--
+  Fragments for each lab host's agent /var/ossec/etc/ossec.conf.
+  Check the result with: python3 sensors/wazuh/deploy/check_ossec_conf.py agent <ossec.conf>
+-->
+<ossec_config>
+  <client>
+    <server>
+      <!-- Lab-facing manager address; restricted by PHANTOM_DOCKER_IN (LAB_NET only). -->
+      <address>MANAGER_ADDRESS</address>
+      <port>1514</port>
+      <protocol>tcp</protocol>
+    </server>
+  </client>
+
+  <!-- Detection only: no sensor may block the attacker (§5.2.2). -->
+  <active-response>
+    <disabled>yes</disabled>
+  </active-response>
+
+  <!--
+    UFW block lines, collected from ONE source only. On Ubuntu the same kernel
+    lines also reach /var/log/kern.log, /var/log/syslog and journald; if the agent
+    also reads any of those, every block is stored twice under different alert IDs.
+    The checker flags that.
+  -->
+  <localfile>
+    <log_format>syslog</log_format>
+    <location>/var/log/ufw.log</location>
+  </localfile>
+
+  <!--
+    Decoy paths only. Every file-integrity alert opens its own PHANTOM
+    investigation (FileIntegrityChange is a standalone seed in
+    crates/phantom-correlation/src/assign.rs), so /etc and other system paths
+    are deliberately NOT watched here: package updates would flood investigations.
+    Add only paths no legitimate process touches.
+  -->
+  <syscheck>
+    <disabled>no</disabled>
+    <frequency>43200</frequency>
+    <directories realtime="yes" check_all="yes">/srv/decoy-share</directories>
+  </syscheck>
+
+  <!--
+    Never add <localfile> entries for Suricata's eve.json or for Sysmon: those
+    sensors have their own adapters (one ingestion path per record, §5.2.2).
+  -->
+</ossec_config>

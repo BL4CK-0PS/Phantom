@@ -47,3 +47,9 @@ Arkime is the heaviest component: it needs its own OpenSearch or Elasticsearch n
 - Capture and viewer services running.
 - Packet drops reported by Arkime capture.
 - Free disk space against `freeSpaceG`.
+
+## Implementation in this repository
+
+- Builder: `crates/phantom-arkime` (link format, Community ID validation, ±window). Worker step: `apps/phantom-worker/src/intel.rs`, enabled only when `PHANTOM_ARKIME_BASE_URL` is set, so no reference is written where no Arkime is deployed.
+- `pcap_refs` holds one row per flow (overlapping windows are widened). `GET /api/v1/events/{id}/pcap` returns it; the frontend builds the link from it.
+- Config template and renderer: `sensors/arkime/deploy/`.

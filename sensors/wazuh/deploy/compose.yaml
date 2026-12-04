@@ -1,0 +1,28 @@
+# Wazuh manager for PHANTOM: manager only (PHANTOM is the analyst UI, so no
+# indexer or dashboard). Usage (from sensors/wazuh/deploy/):
+#   cp wazuh.env.example .env    # set the image tag, bind address and log dir
+#   docker compose --env-file .env up -d
+services:
+  wazuh-manager:
+    container_name: phantom-wazuh-manager
+    image: ${WAZUH_MANAGER_IMAGE:?set WAZUH_MANAGER_IMAGE to a current wazuh/wazuh-manager tag}
+    hostname: wazuh-manager
+    ports:
+      # Agent ports only, bound to the lab-facing address. Never publish the
+      # Wazuh API (55000). Sources are restricted by PHANTOM_DOCKER_IN (LAB_NET).
+      - "${WAZUH_BIND_ADDR:?set WAZUH_BIND_ADDR to the lab-facing address}:1514:1514/tcp"
+      - "${WAZUH_BIND_ADDR}:1515:1515/tcp"
+    volumes:
+      # alerts.json lands in ${WAZUH_LOG_DIR}/alerts/alerts.json; mount that
+      # directory read-only into phantom-worker.
+      - ${WAZUH_LOG_DIR:?set WAZUH_LOG_DIR}:/var/ossec/logs
+      - ./manager/local_decoder.xml:/var/ossec/etc/decoders/local_decoder.xml:ro
+      - ./manager/local_rules.xml:/var/ossec/etc/rules/local_rules.xml:ro
+      - wazuh-etc:/var/ossec/etc
+      - wazuh-queue:/var/ossec/queue
+    mem_limit: ${WAZUH_MEM_LIMIT:-1g}
+    restart: unless-stopped
+
+volumes:
+  wazuh-etc:
+  wazuh-queue:

@@ -1,0 +1,6 @@
+{"timestamp":"2026-12-04T06:03:00.000+0000","rule":{"level":3
+["not","an","object"]
+{"timestamp":"2026-12-04T06:03:00.000+0000","rule":{"level":3,"description":"x","id":"1002","groups":["syslog"]},"agent":{"id":"001","name":"lab-vm"}}
+{"timestamp":"04/12/2026 06:03","rule":{"level":3,"description":"x","id":"1002","groups":["syslog"]},"id":"1796364180.1"}
+{"timestamp":"2026-12-04T06:03:00.000+0000","rule":{"level":5,"description":"PHANTOM: UFW blocked","id":"100100","groups":["phantom","firewall"]},"id":"1796364180.2","data":{"srcip":"999.1.1.1","dstip":"192.0.2.20","protocol":"TCP"}}
+{"timestamp":"2026-12-04T06:03:00.000+0000","rule":{"level":5,"description":"PHANTOM: UFW blocked","id":"100100","groups":["phantom","firewall"]},"id":"1796364180.3","full_log":"[UFW BLOCK] garbled"}

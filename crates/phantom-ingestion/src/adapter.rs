@@ -37,6 +37,28 @@ pub trait Adapter: Send + Sync {
     /// Zero or more events per record. `Err` quarantines the record with the message.
     /// `Ok(vec![])` accepts the raw record without events (e.g. sensor stats lines).
     fn normalize(&self, record: &RawRecord<'_>) -> Result<Vec<NormalizedEvent>, NormalizeError>;
+
+    /// Health the sensor reports about itself in this record (e.g. Suricata `stats`
+    /// capture drops). Most records carry none. Pure, like `normalize`.
+    ///
+    /// REVIEW(Kishanth): added by Dharshan for the sensor-health hook (integration
+    /// audit F5). The default keeps every existing adapter unchanged.
+    fn observe_health(&self, _record: &RawRecord<'_>) -> Option<HealthObservation> {
+        None
+    }
+}
+
+/// Self-reported sensor health from one record. The worker turns it into a
+/// `sensor_health` row; liveness itself comes from ingestion activity, not from here.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HealthObservation {
+    /// When the sensor wrote the record (not when PHANTOM read it).
+    pub observed_at: DateTime<Utc>,
+    /// Cumulative packets the sensor reports it failed to capture, if it reports them.
+    pub capture_drops: Option<u64>,
+    /// True when the sensor itself reports degraded collection (e.g. drops > 0).
+    pub degraded: bool,
+    pub details: serde_json::Map<String, Value>,
 }
 
 /// Parses an RFC 3339 timestamp, or a Unix epoch in seconds (integer or fractional).

@@ -316,3 +316,112 @@ pub async fn pcap_for(pool: &PgPool, event: &CanonicalEvent) -> Result<Option<Pc
     .await?;
     Ok(row.map(|(community_id, start_time, end_time, arkime_node)| PcapRef { community_id, start_time, end_time, arkime_node }))
 }
+
+// ---------------------------------------------------------------------------
+// MISP enrichment and Arkime references: writers.
+// REVIEW(Kishanth): added by Dharshan (integration audit F11, F12). The tables and
+// the read side above were already defined; these are the missing writers.
+// ---------------------------------------------------------------------------
+
+/// One MISP lookup result to attach to an event. Context, never evidence: it is
+/// stored apart from the event and never changes it.
+#[derive(Debug, Clone)]
+pub struct NewEnrichment<'a> {
+    pub event_id: &'a str,
+    pub indicator: &'a str,
+    pub indicator_type: &'a str,
+    pub matched: bool,
+    pub misp_event_ids: &'a [String],
+    pub tags: &'a [String],
+    pub looked_up_at: DateTime<Utc>,
+    pub expires_at: Option<DateTime<Utc>>,
+}
+
+/// Inserts an enrichment unless this event already has one for this indicator.
+/// Returns whether a row was written.
+pub async fn insert_enrichment(pool: &PgPool, e: &NewEnrichment<'_>) -> Result<bool> {
+    let id = phantom_domain::ids::new_id(phantom_domain::ids::ENRICHMENT);
+    let r = sqlx::query(
+        "INSERT INTO enrichments (id, event_id, indicator, indicator_type, provider, matched, misp_event_ids, tags, looked_up_at, expires_at)
+         SELECT $1, $2, $3, $4, 'misp', $5, $6, $7, $8, $9
+         WHERE NOT EXISTS (SELECT 1 FROM enrichments WHERE event_id = $2 AND indicator = $3 AND provider = 'misp')",
+    )
+    .bind(&id)
+    .bind(e.event_id)
+    .bind(e.indicator)
+    .bind(e.indicator_type)
+    .bind(e.matched)
+    .bind(e.misp_event_ids)
+    .bind(e.tags)
+    .bind(e.looked_up_at)
+    .bind(e.expires_at)
+    .execute(pool)
+    .await?;
+    Ok(r.rows_affected() == 1)
+}
+
+/// Network events ingested after `after` (keyset on `ingested_at, id`) and not before
+/// `since`, oldest first. The caller extracts indicators; events without one are
+/// simply passed over by the keyset, so they never block the queue.
+pub async fn enrichment_candidates(
+    pool: &PgPool,
+    after: Option<(DateTime<Utc>, String)>,
+    since: DateTime<Utc>,
+    limit: i64,
+) -> Result<Vec<CanonicalEvent>> {
+    let (after_ts, after_id) = match after {
+        Some((t, id)) => (Some(t), Some(id)),
+        None => (None, None),
+    };
+    let rows: Vec<EventRow> = sqlx::query_as(concat!(
+        "SELECT ",
+        event_columns!(),
+        " FROM events e
+         WHERE e.event_type IN ('network_attempt', 'firewall_block', 'ids_alert', 'network_flow', 'protocol_record', 'network_connection')
+           AND e.ingested_at >= $3
+           AND ($1::timestamptz IS NULL OR (e.ingested_at, e.id) > ($1, $2))
+         ORDER BY e.ingested_at, e.id LIMIT $4"
+    ))
+    .bind(after_ts)
+    .bind(after_id)
+    .bind(since)
+    .bind(limit)
+    .fetch_all(pool)
+    .await?;
+    convert(rows)
+}
+
+/// Records that Arkime may hold packets for `community_id` in `[start, end]`. One
+/// row per flow: an overlapping row is widened instead of duplicated.
+pub async fn upsert_pcap_ref(
+    pool: &PgPool,
+    community_id: &str,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+    arkime_node: Option<&str>,
+) -> Result<()> {
+    let mut tx = pool.begin().await?;
+    let updated = sqlx::query(
+        "UPDATE pcap_refs SET start_time = LEAST(start_time, $2), end_time = GREATEST(end_time, $3)
+         WHERE id = (SELECT id FROM pcap_refs WHERE community_id = $1 AND start_time <= $3 AND end_time >= $2
+                     AND arkime_node IS NOT DISTINCT FROM $4 ORDER BY start_time LIMIT 1 FOR UPDATE)",
+    )
+    .bind(community_id)
+    .bind(start)
+    .bind(end)
+    .bind(arkime_node)
+    .execute(&mut *tx)
+    .await?;
+    if updated.rows_affected() == 0 {
+        sqlx::query("INSERT INTO pcap_refs (id, community_id, start_time, end_time, arkime_node) VALUES ($1, $2, $3, $4, $5)")
+            .bind(phantom_domain::ids::new_id(phantom_domain::ids::PCAP_REF))
+            .bind(community_id)
+            .bind(start)
+            .bind(end)
+            .bind(arkime_node)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}

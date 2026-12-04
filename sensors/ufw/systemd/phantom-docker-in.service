@@ -1,0 +1,19 @@
+# Re-creates PHANTOM_DOCKER_IN after a reboot or Docker restart.
+# UFW persists its own rules; this chain is plain iptables and does not survive a reboot.
+# Install only after a successful `phantom-firewall.sh apply` and `verify`:
+#   sudo install -m 755 phantom-firewall.sh /usr/local/sbin/phantom-firewall
+#   sudo install -m 644 systemd/phantom-docker-in.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now phantom-docker-in
+# %H expands to this host's name, which is what --confirm-host requires.
+[Unit]
+Description=PHANTOM: restrict Docker-published ports (PHANTOM_DOCKER_IN)
+After=docker.service ufw.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/phantom-firewall ensure-docker-chain --config /etc/phantom/firewall.env --confirm-host %H
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

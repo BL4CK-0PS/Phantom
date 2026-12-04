@@ -38,12 +38,39 @@ async fn main() -> ExitCode {
 
     let sources = runner::build_sources(cfg.sources);
     // Firewall and decoy executors are registered here once their owners provide them.
-    let registry = Executors::default();
+    let mut registry = Executors::default();
+    // REVIEW(Kishanth): Dharshan's firewall executor, opt-in. Unset = no executor
+    // (unchanged behaviour). Set but invalid = refuse to start, never run unconfigured.
+    if let Ok(path) = std::env::var(phantom_firewall_executor::config::ENV_CONFIG) {
+        match phantom_firewall_executor::ExecutorConfig::load(std::path::Path::new(&path)) {
+            Ok(cfg) => {
+                let exec = phantom_firewall_executor::FirewallExecutor::new(cfg, phantom_firewall_executor::SystemRunner::default());
+                registry.verifiers.push(std::sync::Arc::new(exec.verifier()));
+                registry.executors.push(std::sync::Arc::new(exec));
+                info!(config = %path, "firewall executor registered (apply_firewall_profile)");
+            }
+            Err(e) => {
+                error!("firewall executor: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    // REVIEW(Kishanth): MISP enrichment and Arkime references (Dharshan), opt-in by env.
+    let intel = match phantom_worker::intel::IntelState::from_env() {
+        Ok(i) => {
+            info!(misp = i.misp_enabled(), arkime = i.arkime_enabled(), "intelligence context");
+            i
+        }
+        Err(e) => {
+            error!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
     let shutdown = async {
         if let Err(e) = tokio::signal::ctrl_c().await {
             error!("cannot listen for shutdown signal: {e}");
         }
     };
-    runner::run(pool, sources, registry, cfg.interval, shutdown).await;
+    runner::run(pool, sources, registry, intel, cfg.interval, shutdown).await;
     ExitCode::SUCCESS
 }
