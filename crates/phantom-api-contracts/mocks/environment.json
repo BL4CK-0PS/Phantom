@@ -1,0 +1,26 @@
+{
+  "assets": [
+    {
+      "address": "10.20.0.11",
+      "id": "ast_01JF0000000000000000000001",
+      "kind": "decoy",
+      "name": "web01 (decoy)",
+      "org_id": "org_01JF0000000000000000000001",
+      "profile": "ubuntu-web",
+      "state": "active",
+      "synthetic": true
+    }
+  ],
+  "firewall": [
+    {
+      "applied_by_execution_id": "exe_01JF0000000000000000000001",
+      "asset_id": "ast_01JF0000000000000000000001",
+      "profile_id": "isolate-host",
+      "profile_version": 1,
+      "verification": {
+        "default_outgoing": "deny"
+      },
+      "verified_at": "2026-12-04T06:00:49Z"
+    }
+  ]
+}

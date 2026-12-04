@@ -1,0 +1,30 @@
+{
+  "items": [
+    {
+      "at": "2026-12-04T06:00:45Z",
+      "ref": {
+        "investigation_id": "inv_01JF0000000000000000000001",
+        "link_id": "lnk_01JF0000000000000000000002"
+      },
+      "seq": 1841,
+      "type": "evidence.linked"
+    },
+    {
+      "at": "2026-12-04T06:00:46Z",
+      "ref": {
+        "investigation_id": "inv_01JF0000000000000000000001"
+      },
+      "seq": 1842,
+      "type": "risk.updated"
+    },
+    {
+      "at": "2026-12-04T06:00:49Z",
+      "ref": {
+        "execution_id": "exe_01JF0000000000000000000001"
+      },
+      "seq": 1843,
+      "type": "action.completed"
+    }
+  ],
+  "next_cursor": "1843"
+}

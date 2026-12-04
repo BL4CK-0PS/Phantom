@@ -1,0 +1,57 @@
+{
+  "assessed_at": "2026-12-04T06:00:46Z",
+  "confidence": 0.75,
+  "confidence_factors": [
+    "base 0.55 for evidence from blackspider, suricata",
+    "+0.15 for 2 independent sensor kinds",
+    "+0.05 for at least one link on an explicit shared identifier"
+  ],
+  "confidence_tier": "moderate",
+  "contributions": [
+    {
+      "description": "Successful login to a decoy",
+      "event_ids": [
+        "evt_01JF0000000000000000000001"
+      ],
+      "evidence_value": 1.0,
+      "points": 10.0,
+      "rule_id": "R-AUTH-SUCCESS",
+      "weight": 10.0
+    },
+    {
+      "description": "Commands executed in a decoy (up to 5 counted)",
+      "event_ids": [
+        "evt_01JF0000000000000000000002"
+      ],
+      "evidence_value": 1.0,
+      "points": 2.0,
+      "rule_id": "R-COMMANDS",
+      "weight": 2.0
+    },
+    {
+      "description": "Outbound connection attempted from the lab (blocked or not)",
+      "event_ids": [
+        "evt_01JF0000000000000000000003"
+      ],
+      "evidence_value": 1.0,
+      "points": 15.0,
+      "rule_id": "R-OUTBOUND",
+      "weight": 15.0
+    },
+    {
+      "description": "Network signature alerts (distinct signatures, up to 3)",
+      "event_ids": [
+        "evt_01JF0000000000000000000004"
+      ],
+      "evidence_value": 1.0,
+      "points": 5.0,
+      "rule_id": "R-IDS",
+      "weight": 5.0
+    }
+  ],
+  "id": "rsk_01JF0000000000000000000001",
+  "investigation_id": "inv_01JF0000000000000000000001",
+  "level": "medium",
+  "rules_version": "risk-rules-0.1.0",
+  "score": 32.0
+}

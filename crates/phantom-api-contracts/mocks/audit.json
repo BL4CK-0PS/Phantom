@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "action": "execution.started",
+      "actor": "system:controller",
+      "at": "2026-12-04T06:00:47Z",
+      "details": {
+        "investigation_id": "inv_01JF0000000000000000000001",
+        "policy_id": "pol_01JF0000000000000000000001"
+      },
+      "id": "aud_01JF0000000000000000000001",
+      "target": "exe_01JF0000000000000000000001"
+    }
+  ],
+  "next_cursor": null
+}

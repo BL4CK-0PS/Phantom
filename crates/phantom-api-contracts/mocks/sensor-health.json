@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "capture_drops": 1312,
+      "details": {
+        "reason": "capture drops above 1%"
+      },
+      "last_event_at": "2026-12-04T05:50:00Z",
+      "observed_at": "2026-12-04T06:01:00Z",
+      "sensor_id": "zeek-01",
+      "status": "degraded"
+    }
+  ],
+  "next_cursor": null
+}

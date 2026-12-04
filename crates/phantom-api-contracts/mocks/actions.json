@@ -1,0 +1,45 @@
+{
+  "items": [
+    {
+      "action": {
+        "asset_id": "ast_01JF0000000000000000000001",
+        "profile_id": "isolate-host",
+        "profile_version": 1,
+        "type": "apply_firewall_profile"
+      },
+      "finished_at": "2026-12-04T06:00:49Z",
+      "id": "exe_01JF0000000000000000000001",
+      "idempotency_key": "sha256:0000000000000000000000000000000000000000000000000000000000000001",
+      "investigation_id": "inv_01JF0000000000000000000001",
+      "policy_id": "pol_01JF0000000000000000000001",
+      "policy_version": 1,
+      "safety_result": {
+        "checks": [
+          {
+            "detail": "0 executions in the last minute (limit 5)",
+            "name": "global_rate_limit",
+            "passed": true
+          },
+          {
+            "detail": "ast_01JF0000000000000000000001 synthetic=true",
+            "name": "target_synthetic",
+            "passed": true
+          }
+        ]
+      },
+      "started_at": "2026-12-04T06:00:47Z",
+      "status": "success",
+      "trigger_event_ids": [
+        "evt_01JF0000000000000000000003",
+        "evt_01JF0000000000000000000004"
+      ],
+      "verification_result": {
+        "detail": {
+          "default_outgoing": "deny"
+        },
+        "result": "confirmed"
+      }
+    }
+  ],
+  "next_cursor": null
+}
