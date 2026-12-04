@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Background, Controls, ReactFlow, type Edge } from '@xyflow/react';
+import { Background, Controls, ReactFlow, type Edge, type ReactFlowInstance } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import type { GraphEdgeModel, GraphNodeKind, InvestigationGraph } from '../../../lib/types';
 import {
@@ -74,12 +74,33 @@ export function EvidenceGraph({
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState<string>('');
   const containerRef = useRef<HTMLDivElement>(null);
+  const flowInstanceRef = useRef<ReactFlowInstance<PhantomFlowNode, Edge> | null>(null);
   const hadSelectionRef = useRef(false);
 
   const { nodes, edges, connectivity } = useMemo(
     () => toGraphElements(graph, selectedEventId, selectedEdgeId, selectedNodeId),
     [graph, selectedEventId, selectedEdgeId, selectedNodeId],
   );
+
+  useEffect(() => {
+    if (viewMode !== 'canvas') return;
+    const container = containerRef.current;
+    const fit = () => {
+      void flowInstanceRef.current?.fitView({ padding: 0.16, maxZoom: 1 });
+    };
+    const rafId = window.requestAnimationFrame(fit);
+    if (!container || typeof ResizeObserver === 'undefined') {
+      return () => window.cancelAnimationFrame(rafId);
+    }
+    const observer = new ResizeObserver(() => {
+      fit();
+    });
+    observer.observe(container);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
+  }, [nodes.length, edges.length, viewMode]);
 
   const hasSelection = Boolean(selectedEventId || selectedNodeId || selectedEdgeId);
 
@@ -365,7 +386,7 @@ export function EvidenceGraph({
       ) : (
         <div
           ref={containerRef}
-          className="relative h-[22rem] min-h-[22rem] lg:h-auto lg:min-h-0 lg:flex-1"
+          className="relative h-[22rem] min-h-[22rem] lg:h-full lg:min-h-0 lg:flex-1"
           data-testid="evidence-graph"
           onKeyDown={handleKeyDown}
         >
@@ -375,7 +396,13 @@ export function EvidenceGraph({
             edges={edges}
             nodeTypes={nodeTypes}
             fitView
-            fitViewOptions={{ padding: 0.2 }}
+            fitViewOptions={{ padding: 0.16, maxZoom: 1 }}
+            onInit={(instance) => {
+              flowInstanceRef.current = instance;
+              window.requestAnimationFrame(() => {
+                void instance.fitView({ padding: 0.16, maxZoom: 1 });
+              });
+            }}
             minZoom={0.25}
             maxZoom={1.6}
             nodesDraggable={false}

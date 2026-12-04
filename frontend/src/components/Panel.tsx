@@ -36,7 +36,9 @@ export function Panel({
         </h2>
         {action}
       </div>
-      <div className={`min-h-0 min-w-0 flex-1 px-3 py-3 ${scroll ? 'overflow-y-auto' : ''}`}>
+      <div
+        className={`min-h-0 min-w-0 flex-1 px-3 py-3 ${scroll ? 'overflow-y-auto' : 'flex flex-col'}`}
+      >
         {children}
       </div>
     </section>

@@ -161,7 +161,7 @@ export function InvestigationWorkspace({
           title="Timeline"
           headingId="timeline-heading"
           scroll
-          className="max-h-[26rem] lg:max-h-none"
+          className="max-h-[26rem] lg:sticky lg:top-3 lg:max-h-[calc(100vh-11rem)] lg:self-start"
           action={
             <span className="text-text-muted text-[0.6875rem]">
               {loading ? 'Loading' : `${events.length} event${events.length === 1 ? '' : 's'}`}
@@ -187,7 +187,7 @@ export function InvestigationWorkspace({
         <Panel
           title="Evidence graph"
           headingId="graph-heading"
-          className="min-h-[28rem] overflow-hidden lg:h-auto lg:min-h-0"
+          className="min-h-[28rem] overflow-hidden lg:sticky lg:top-3 lg:h-[calc(100vh-11rem)] lg:max-h-[44rem] lg:min-h-[26rem] lg:self-start"
           action={
             <span className="text-text-muted text-[0.6875rem]">
               Shapes and labels identify nodes
