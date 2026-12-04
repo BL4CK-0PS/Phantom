@@ -524,9 +524,13 @@ mod tests {
 
     #[test]
     fn report_builder_keeps_observed_inferred_and_predicted_separate() {
-        let events = crate::mock::sample_events();
-        let links = crate::mock::sample_links();
-        let graph = phantom_correlation::build_graph(&events, &links);
+        let mut events = crate::mock::sample_events();
+        let mut inferred = events[1].clone();
+        inferred.id = "evt_01JF999".into();
+        inferred.event_type = phantom_domain::EventType::BehaviorDetection;
+        inferred.evidence_type = EvidenceType::Inferred;
+        events.push(inferred);
+        let graph = phantom_correlation::build_graph(&events, &[]);
         let summary = InvestigationSummary {
             id: "inv_01".into(),
             title: "Sample".into(),
@@ -551,6 +555,7 @@ mod tests {
             generated_at: DateTime::from_timestamp(1_796_364_060, 0).unwrap_or_default(),
         });
         assert_eq!(report.epistemic_counts.observed, 4);
+        assert_eq!(report.epistemic_counts.inferred, 1);
         assert_eq!(report.epistemic_counts.predicted, 1);
         assert!(report
             .summary_claims
