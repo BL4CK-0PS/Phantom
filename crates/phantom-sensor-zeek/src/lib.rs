@@ -426,11 +426,17 @@ mod tests {
             "conn.log",
             &line(r#"{"ts":"2026-12-04T06:00:02.105000123Z","uid":"Cprec2"}"#),
         );
-        let LineOutcome::Accepted { events: iso_events, .. } = out_iso else {
+        let LineOutcome::Accepted {
+            events: iso_events, ..
+        } = out_iso
+        else {
             panic!("expected accepted");
         };
         assert_eq!(iso_events[0].timestamp.timestamp(), 1_796_364_002);
-        assert_eq!(iso_events[0].timestamp.timestamp_subsec_nanos(), 105_000_123);
+        assert_eq!(
+            iso_events[0].timestamp.timestamp_subsec_nanos(),
+            105_000_123
+        );
     }
 
     #[test]
