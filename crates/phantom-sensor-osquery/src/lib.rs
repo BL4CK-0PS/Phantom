@@ -517,7 +517,10 @@ mod tests {
     fn normalizes_processes_snapshot_and_empty_snapshot() {
         let adapter = OsqueryAdapter;
         let snap = fixture("processes-snapshot.jsonl");
-        let line = tail(0, snap.lines().find(|l| !l.trim().is_empty()).expect("line"));
+        let line = tail(
+            0,
+            snap.lines().find(|l| !l.trim().is_empty()).expect("line"),
+        );
         let LineOutcome::Accepted { events, .. } =
             process_line(&adapter, "osquery-01", "osqueryd.results.log", &line)
         else {
@@ -531,7 +534,10 @@ mod tests {
         );
 
         let empty = fixture("empty-snapshot.jsonl");
-        let empty_line = tail(0, empty.lines().find(|l| !l.trim().is_empty()).expect("line"));
+        let empty_line = tail(
+            0,
+            empty.lines().find(|l| !l.trim().is_empty()).expect("line"),
+        );
         let LineOutcome::Accepted {
             events: empty_evs, ..
         } = process_line(&adapter, "osquery-01", "osqueryd.results.log", &empty_line)
@@ -545,7 +551,13 @@ mod tests {
     fn normalizes_iptables_snapshot_keeping_cidr_in_data() {
         let adapter = OsqueryAdapter;
         let content = fixture("iptables-rules.jsonl");
-        let line = tail(0, content.lines().find(|l| !l.trim().is_empty()).expect("line"));
+        let line = tail(
+            0,
+            content
+                .lines()
+                .find(|l| !l.trim().is_empty())
+                .expect("line"),
+        );
         let LineOutcome::Accepted { events, .. } =
             process_line(&adapter, "osquery-01", "osqueryd.results.log", &line)
         else {
