@@ -147,7 +147,10 @@ fn parse_ip_field(row: &Obj, key: &'static str) -> Result<Option<String>, Normal
     }
 }
 
-fn first_str<'a>(fields: &'a Obj, keys: &[&'static str]) -> Result<Option<&'a str>, NormalizeError> {
+fn first_str<'a>(
+    fields: &'a Obj,
+    keys: &[&'static str],
+) -> Result<Option<&'a str>, NormalizeError> {
     for key in keys {
         if let Some(v) = opt_nonempty_str(fields, key)? {
             return Ok(Some(v));
@@ -502,10 +505,16 @@ mod tests {
         };
         let events = adapter.normalize(&rec).expect("host event valid");
         assert_eq!(
-            events[0].process.as_ref().and_then(|p| p.container_id.as_deref()),
+            events[0]
+                .process
+                .as_ref()
+                .and_then(|p| p.container_id.as_deref()),
             None
         );
-        assert_eq!(events[0].data["output_fields"]["container.id"], json!("host"));
+        assert_eq!(
+            events[0].data["output_fields"]["container.id"],
+            json!("host")
+        );
         assert!(events[0].data.get("container_name").is_none());
     }
 
