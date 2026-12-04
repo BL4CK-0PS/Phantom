@@ -1148,7 +1148,7 @@ mod tests {
         cfg.expected_host = Some("lab-vm-01".into());
         let verifier2 =
             OsqueryVerifier::with_clock(cfg, Arc::new(MockRunner::new(vec![obs])), fixed_now);
-        let receipt_after = json!({"executed_at": "2026-12-04T06:00:25Z"});
+        let receipt_after = json!({"executed_at": "2026-12-04T06:00:28Z"});
         let Verification::Unknown(detail2) = verifier2.verify(&action, &receipt_after) else {
             panic!("expected Unknown when observation predates execution");
         };
