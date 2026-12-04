@@ -38,7 +38,7 @@ frontend/src/
 
 1. **REST is the source of truth.** Every screen loads its data through `api/` query hooks.
 2. **WebSocket messages only invalidate.** On `investigation.updated`, invalidate that investigation's queries; never patch state from the message body.
-3. **Resume after reconnect.** Keep the highest `seq` seen. On reconnect, call `GET /notifications?after_seq=<seq>` and process those before live messages.
+3. **Resume after reconnect.** Keep the highest `seq` seen. Reconnect to `/api/v1/ws?after_seq=<seq>`: the server replays what you missed, then sends live messages. On close code 1013, reconnect the same way.
 
 ## Shared selection
 
@@ -57,7 +57,8 @@ The selected investigation and event live in the URL: `/investigations/:id?event
 
 - The session is an `HttpOnly` cookie set by the API. Send requests with `credentials: 'include'`.
 - Never store tokens in `localStorage` or `sessionStorage`.
-- On `401`, route to login. Send the CSRF token on state-changing requests.
+- On `401`, route to login. Send `x-phantom-csrf: 1` on every `POST` (login included) and `credentials: "include"` on every request.
+- Until the API is running, build against the JSON examples in `crates/phantom-api-contracts/mocks/`.
 
 ## Performance
 

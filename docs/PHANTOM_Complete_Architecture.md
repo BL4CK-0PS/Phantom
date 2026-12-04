@@ -537,7 +537,7 @@ Use PostgreSQL for the initial implementation. A separate graph database is not 
 | HTTP API | Axum |
 | Async runtime | Tokio |
 | Database | PostgreSQL |
-| Database access | SQLx or Diesel; choose one |
+| Database access | SQLx 0.9 (chosen; see §19 item 3) |
 | Frontend | React + TypeScript |
 | Styling | Tailwind CSS |
 | Investigation graph | React Flow |
@@ -545,7 +545,7 @@ Use PostgreSQL for the initial implementation. A separate graph database is not 
 | Deployment | Docker Compose |
 | Optional intelligence | Local or API-hosted LLM |
 
-Do not use both SQLx and Diesel in the same initial backend without a concrete reason.
+SQLx was chosen over Diesel: async-native on Tokio, plain SQL migrations, and no ORM layer between the evidence rules and the queries. Do not add Diesel alongside it.
 
 ### 8.2 Runtime processes
 
@@ -1053,7 +1053,7 @@ These items must be verified or decided during implementation:
 
 1. Inspect the current BlackSpider repository and confirm actual event formats and runtime behavior.
 2. Confirm BlackSpider license and attribution requirements.
-3. Decide whether SQLx or Diesel will be used; do not use both without a clear reason.
+3. ~~Decide whether SQLx or Diesel will be used.~~ **Decided:** SQLx 0.9, static SQL with bind parameters only (`crates/phantom-storage`).
 4. Define the canonical schema against real sensor payloads.
 5. Define the synthetic enterprise scenario and its ground truth.
 6. Define risk rules and weights using repeatable tests.

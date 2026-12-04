@@ -8,3 +8,4 @@
 ## Always
 
 ## Lessons
+- Cargo here: RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu + its bin first on PATH (MSVC 1.95 shadows; atoi pins 1.57)
