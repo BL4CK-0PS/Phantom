@@ -1,0 +1,83 @@
+# Suricata: network IDS
+
+**Owner:** Dharshan · **Priority:** P1 · **Architecture:** [§5.2](../PHANTOM_Complete_Architecture.md#52-sensor-integration-engine)
+
+Suricata watches the lab bridge and answers "did this traffic match a known-bad or decoy-specific signature?". It runs in IDS mode only: it alerts and never blocks.
+
+SSH is encrypted, so Suricata sees SSH banners and connection metadata, not the attacker's commands. BlackSpider covers the commands.
+
+## Deploy
+
+1. Run Suricata on the lab VM with host networking, capturing on `br-honeynet` (BlackSpider's bridge, `172.30.99.0/24`). A common choice is the `jasonish/suricata` image, maintained by a Suricata developer. *Verify* that it is current before adopting it.
+   ```yaml
+   suricata:
+     image: jasonish/suricata:<current tag>
+     network_mode: host
+     cap_add: [NET_ADMIN, NET_RAW, SYS_NICE]
+     command: -i br-honeynet
+     volumes:
+       - ./suricata/etc:/etc/suricata
+       - ./suricata/logs:/var/log/suricata
+       - ./suricata/lib:/var/lib/suricata
+   ```
+   Record these capabilities as a deployment exception (architecture §5.2.2).
+2. In `suricata.yaml`, set the networks:
+   ```yaml
+   vars:
+     address-groups:
+       HOME_NET: "[172.30.99.0/24]"
+       EXTERNAL_NET: "!$HOME_NET"
+   ```
+3. Enable EVE JSON with Community ID:
+   ```yaml
+   outputs:
+     - eve-log:
+         enabled: yes
+         filetype: regular
+         filename: eve.json
+         community-id: true
+         types:
+           - alert
+           - flow
+           - dns
+           - http
+           - tls
+           - ssh
+           - anomaly
+           - stats
+   ```
+4. Fetch rules (ET Open is the default source):
+   ```bash
+   docker compose exec suricata suricata-update
+   ```
+5. Add `local.rules` to `rule-files:` in `suricata.yaml`, with decoy-specific rules. Use SIDs from the local range `1000000–1999999`. Because no legitimate traffic goes to or from a decoy, these rules are high-signal:
+   ```text
+   alert tcp $EXTERNAL_NET any -> $HOME_NET 22 (msg:"PHANTOM inbound SSH to decoy"; flags:S; threshold:type limit, track by_src, count 1, seconds 60; sid:1000001; rev:1;)
+   alert tcp $HOME_NET any -> $EXTERNAL_NET any (msg:"PHANTOM decoy outbound TCP attempt"; flags:S; threshold:type limit, track by_src, count 1, seconds 60; sid:1000002; rev:1;)
+   alert udp $HOME_NET any -> $EXTERNAL_NET any (msg:"PHANTOM decoy outbound UDP attempt"; threshold:type limit, track by_src, count 1, seconds 60; sid:1000003; rev:1;)
+   ```
+6. Test the configuration, then restart:
+   ```bash
+   docker compose exec suricata suricata -T -c /etc/suricata/suricata.yaml
+   docker compose restart suricata
+   ```
+7. Check it works: connect to the decoy from the simulator, then look for `sid 1000001` in `eve.json`.
+
+## Rules for PHANTOM
+
+- **IDS only.** Capture with AF_PACKET (`-i`). Do not configure NFQUEUE or AF_PACKET IPS copy mode.
+- **One ingestion path.** The Wazuh agent must not read `eve.json` ([Wazuh](wazuh.md)).
+
+## Adapter
+
+| EVE `event_type` | PHANTOM `event_type` |
+|---|---|
+| `alert` | `ids_alert` (`rule.id` = `alert.signature_id`, `rule.name` = `alert.signature`) |
+| `flow` | `network_flow` |
+| `dns`, `http`, `tls`, `ssh` | `protocol_record` with `data.protocol` |
+| `anomaly` | `protocol_record` with `data.protocol = "anomaly"` |
+| `stats` | not an event; feeds `sensor_health` |
+
+- Copy `community_id`, `flow_id` and the 5-tuple into `network`.
+- Report `stats.capture.kernel_drops` as `capture_drops`. Dropped packets mean missing evidence; show it.
+- Fixtures: record `eve.json` lines from one simulator session (alert, flow, ssh, stats) and commit them under the adapter's test fixtures.

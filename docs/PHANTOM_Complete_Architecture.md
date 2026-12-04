@@ -1,7 +1,8 @@
 # PHANTOM — Complete System Architecture
 
-**Version:** 2.0  
+**Version:** 2.1  
 **Date:** 04 December 2026  
+**Changes in 2.1:** Added UFW (host firewall), Suricata (network IDS), Wazuh (host monitoring), Sysmon (process and network telemetry), Falco (container runtime detection), MISP (threat-intelligence enrichment) and Arkime (full packet capture) alongside Zeek and osquery. Added sensor roles and priorities (Section 5.2), firewall design (Section 11.4) and team ownership and task split (Section 21).  
 **Project:** Clash of Commits — PS-CYB-03, Living Hacker Trap  
 **Positioning:** Adaptive Cyber-Deception & Behavioral Intelligence
 
@@ -41,8 +42,10 @@ PHANTOM observes suspicious behavior through deception, connects evidence across
 
 - Provide a controlled synthetic enterprise for cyber-deception.
 - Integrate BlackSpider as the primary behavioral deception sensor.
-- Add network context through Zeek.
-- Add host context through osquery where useful.
+- Add network context through Suricata (signature alerts) and Zeek (protocol metadata), with full packet capture in Arkime.
+- Add host context through Wazuh, osquery, Sysmon and Falco, each with a distinct role (Section 5.2).
+- Enrich indicators with MISP threat intelligence, labeled as context rather than evidence.
+- Enforce deny-by-default host firewall policy with UFW and ingest firewall block logs as evidence.
 - Normalize events into a versioned common schema.
 - Preserve raw-event references, timestamps and sensor provenance.
 - Correlate observations into explainable investigations.
@@ -95,13 +98,18 @@ Telemetry crosses from the lab into the management zone through a controlled ing
 flowchart TB
     subgraph LAB["ISOLATED SYNTHETIC ENTERPRISE"]
         ENV["Synthetic assets, identities and decoys"]
-        BS["BlackSpider"]
-        ZK["Zeek"]
-        OQ["osquery"]
+        FW["UFW + BlackSpider egress firewall"]
+        BS["BlackSpider (deception)"]
+        NET["Suricata / Zeek / Arkime (network)"]
+        HOST["Wazuh / osquery / Sysmon / Falco (host)"]
+        ENV --- FW
         ENV --> BS
-        ENV --> ZK
-        ENV --> OQ
+        ENV --> NET
+        ENV --> HOST
+        FW -->|"block logs"| HOST
     end
+
+    MISP["MISP (enrichment only)"]
 
     subgraph ING["INGESTION AND EVIDENCE"]
         AD["Sensor adapters"]
@@ -130,8 +138,9 @@ flowchart TB
     LLM["Optional evidence-grounded LLM"]
 
     BS --> AD
-    ZK --> AD
-    OQ --> AD
+    NET --> AD
+    HOST --> AD
+    MISP -.->|"indicator lookups"| COR
     DB --> COR
     RISK --> POLICY
     DB --> API
@@ -149,6 +158,8 @@ flowchart TB
 ```
 
 The optional LLM receives a bounded evidence package. It has no direct connection to the controller and cannot execute actions.
+
+MISP is drawn with a dashed line because it supplies enrichment, not observations. A MISP match says "this indicator is known elsewhere"; it never says "this happened in the lab". Arkime holds the packet-level record; PHANTOM stores a link to the Arkime session, not the packets.
 
 ---
 
@@ -181,14 +192,37 @@ The environment model must be explicit. Do not infer asset ownership or identity
 
 Uses adapters to isolate PHANTOM from sensor-specific formats.
 
-| Sensor | Primary role | Initial priority |
-|---|---|---:|
-| BlackSpider | SSH deception, command/session behavior and syscall observations | P0 |
-| Zeek | Network metadata and protocol-level context | P1 |
-| osquery | Host state, process, service and connection context | P2 |
-| MISP | Optional threat-intelligence enrichment | Optional |
+| Sensor | Layer | Primary role | Priority | Owner |
+|---|---|---|---:|---|
+| BlackSpider | Deception | SSH decoy: auth, command lifecycle, syscall traces, outbound attempts, detections | P0 | Kishanth |
+| UFW | Enforcement + log | Host firewall; `[UFW BLOCK]` logs are evidence of denied traffic | P0 | Dharshan |
+| Suricata | Network | Signature-based IDS alerts and EVE JSON protocol records | P1 | Dharshan |
+| Zeek | Network | Protocol metadata (`conn`, `dns`, `http`, `ssl`, `ssh` logs) | P1 | Amirtha |
+| Wazuh | Host | Log analysis, file-integrity monitoring and rule alerts; collects kernel firewall logs | P1 | Dharshan |
+| osquery | Host | Scheduled host-state snapshots and post-action verification queries | P2 | Kesivarshni |
+| Falco | Host (containers) | Runtime rules for lab containers: unexpected shells, sensitive file access, escape indicators | P2 | Kesivarshni |
+| Sysmon | Host | Process-creation and network-connection events with process GUIDs on non-honeypot lab hosts | P2 | Amirtha |
+| MISP | Enrichment | Threat-intelligence lookups for IPs, domains and hashes; never a source of observations | P2 | Dharshan |
+| Arkime | Network (PCAP) | Full packet capture and session index; PHANTOM stores links, not packets | P3 | Dharshan |
 
 **BlackSpider** is the primary behavioral deception sensor. PHANTOM should add cross-sensor context and evidence correlation rather than duplicate BlackSpider's internal classifier.
+
+#### 5.2.1 Why each sensor is here
+
+Ten sources is a lot for a hackathon. Each one earns its place only through a role no other source covers. If a sensor's role cannot be shown in the demo scenario (Section 16), drop it rather than ship it half-integrated.
+
+- **Suricata vs Zeek.** Suricata answers "did traffic match a known-bad signature?"; Zeek answers "what protocol conversation happened?". Both emit [Community ID](https://github.com/corelight/community-id-spec) flow hashes, which is the correlation key between them and Arkime.
+- **Wazuh vs osquery.** Wazuh reacts to logs and file changes as they happen. osquery answers questions about current state on demand, so it doubles as the controller's verification tool ("is the decoy service now listening?").
+- **Sysmon vs Falco vs BlackSpider.** BlackSpider already traces every command inside its honeypot with `strace`. Sysmon covers other synthetic hosts at the process level. Falco covers the container boundary itself, which neither of the others sees.
+- **Arkime.** It is the only source that preserves packet payloads, so an analyst can check a disputed alert against the raw traffic. It needs its own OpenSearch or Elasticsearch backend, so it is the heaviest component and is P3.
+- **MISP.** It is context only. A MISP hit raises nothing on its own; it is shown beside the evidence it enriches, with the MISP event ID and the time of the lookup.
+
+#### 5.2.2 Integration rules for all sensors
+
+- **One ingestion path per record.** Each raw record enters PHANTOM through exactly one adapter. Wazuh can also read Suricata and Sysmon output, but PHANTOM ingests those through their own adapters, and Wazuh must not forward them. This avoids duplicate evidence inflating risk (Section 5.6).
+- **Detection only, no automatic response.** Wazuh active response is disabled, Suricata runs in IDS mode (not inline IPS), and Falco has no response actions configured. The PHANTOM controller (Section 5.7) is the only component allowed to change the lab. A sensor that blocks attackers on its own would end the deception and bypass the audit trail.
+- **Capture privileges are explicit exceptions.** Suricata, Zeek and Arkime need packet capture on the lab bridge (`br-honeynet`), and Falco needs kernel event access. Grant only the specific capabilities each needs (for example `NET_RAW` and `NET_ADMIN` for capture), and record each exception in the deployment notes. Do not give them write access to the lab.
+- **Sensor alerts are labeled as sensor claims.** A Suricata signature or Falco rule firing is observed. What the rule's name implies (for example "scan" or "privilege escalation") is the rule author's interpretation and is displayed as such.
 
 Each adapter should:
 - Parse the native sensor format.
@@ -225,7 +259,8 @@ Malformed records should be quarantined with a reason. A worker restart must not
 Connects observations only when supported by explicit evidence or reliable context.
 
 Potential correlation keys:
-- Sensor session ID.
+- Sensor session ID, and BlackSpider `command_id` for command-level links.
+- Community ID flow hash, shared by Suricata, Zeek and Arkime records of the same flow.
 - Stable synthetic asset ID.
 - Explicit identity ID.
 - Source and destination tuple combined with a time interval and supporting session context.
@@ -233,6 +268,8 @@ Potential correlation keys:
 - Explicit relationships from the synthetic environment model.
 
 Do not merge events simply because they share an IP address or occur close together in time.
+
+A worked example of cross-sensor correlation: an attacker in the BlackSpider decoy runs `curl` to an external host. BlackSpider records the outbound `connect` in `network_attempts.jsonl` with `session_id` and `command_id`; the egress firewall drops the packet and logs it; Suricata and Zeek see the SYN on the lab bridge. PHANTOM links the BlackSpider record to the firewall and network records by destination address, port and a bounded time window. Because a denied connection may not expose a source port, this link uses a weaker method than Community ID and must carry lower confidence.
 
 Correlation output should include:
 - The linked event IDs.
@@ -312,6 +349,7 @@ The controller is a bounded policy engine, not an unrestricted autonomous agent.
 - Increase monitoring within the synthetic lab.
 - Add an approved synthetic asset or relationship.
 - Trigger a simulated containment state.
+- Apply a predefined firewall profile to a synthetic lab host (Section 11.4), verified afterwards by reading the active rules back and by an osquery check.
 - Preserve investigation evidence.
 - Reset the lab to a known baseline.
 
@@ -415,7 +453,9 @@ Audit records should be append-oriented and protected from ordinary analyst modi
 }
 ```
 
-This is an illustrative contract. Actual fields should be finalized against the real BlackSpider, Zeek and osquery payloads. Version the schema from the beginning.
+This is an illustrative contract. Actual fields should be finalized against the real payloads of every integrated sensor. Version the schema from the beginning.
+
+Network events add an optional `network` block (`src_ip`, `src_port`, `dst_ip`, `dst_port`, `proto`, `community_id`). Enrichment from MISP is stored separately from the event, in an `enrichments` record that references the event ID, so that enrichment never alters the observation.
 
 ### 6.2 Evidence semantics
 
@@ -469,6 +509,10 @@ Use PostgreSQL for the initial implementation. A separate graph database is not 
 | `policies` | Approved policy definitions |
 | `policy_executions` | Policy decisions and execution state |
 | `audit_records` | Administrative and controller audit trail |
+| `enrichments` | MISP lookups: indicator, matched MISP event ID, lookup time; references the event, never modifies it |
+| `pcap_refs` | Arkime session links keyed by Community ID and time range |
+| `firewall_profiles` | Predefined, versioned UFW profiles the controller may apply |
+| `firewall_state` | Last verified firewall profile per lab host, with verification time |
 
 ### 7.2 Data integrity requirements
 
@@ -565,6 +609,9 @@ Use the `/api/v1` prefix.
 | GET | `/actions` | Action history |
 | GET | `/environment` | Environment state |
 | GET | `/environment/decoys` | Decoy inventory |
+| GET | `/environment/firewall` | Active firewall profile and last verification per lab host |
+| GET | `/events/{id}/enrichments` | MISP enrichment for an event |
+| GET | `/events/{id}/pcap` | Arkime session link for a network event, if captured |
 | GET | `/reports` | Reports |
 | GET | `/audit` | Audit records |
 
@@ -603,7 +650,9 @@ Notifications should include identifiers and sequence/cursor information. The fr
 2. **Investigation workspace**
    - Event timeline.
    - Interactive evidence graph.
-   - Evidence details and provenance.
+   - Evidence details and provenance, with sensor-specific detail views (BlackSpider command, Suricata alert, Zeek log, Falco rule, Sysmon process tree).
+   - MISP enrichment shown beside the evidence, visibly marked as context.
+   - "Open in Arkime" link for network events that have a captured session.
    - Risk and confidence explanation.
    - Intelligence summary.
    - Related assets and sessions.
@@ -613,6 +662,7 @@ Notifications should include identifiers and sequence/cursor information. The fr
    - Decoy inventory.
    - Asset relationships.
    - Active decoy profiles.
+   - Firewall profile per lab host and recent blocked connections.
    - Environment health.
 
 4. **Adaptive controller**
@@ -646,11 +696,18 @@ Possible services:
 - `phantom-api`
 - `phantom-worker`
 - `phantom-db`
-- `blackspider`
-- `zeek` (later phase)
-- `osquery` (later phase)
+- `blackspider` (honeypot + comm-agent, from the BlackSpider repository)
+- `suricata`, `zeek` (capture on the lab bridge)
+- `wazuh-manager` (manager only; PHANTOM is the analyst UI, so the Wazuh indexer and dashboard are not required)
+- `osquery`, `falco`, `sysmon` (on lab hosts; P2)
+- `misp` (P2; can run on a separate machine because of its size)
+- `arkime` + its OpenSearch/Elasticsearch backend (P3; heaviest service, size the VM for it)
 - `synthetic-enterprise`
 - `attack-simulator` (test environment only)
+
+UFW is not a container. It runs on the Linux host or VM that runs Docker (Section 11.4).
+
+Treat memory as a real constraint: Arkime's search backend and MISP are the largest services. If the demo VM cannot run everything, bring services up by priority (P0 first) and leave P3 services out rather than starving the core pipeline.
 
 ### 11.2 Network segmentation
 
@@ -659,10 +716,15 @@ flowchart LR
     subgraph LAB["ISOLATED LAB"]
         HOSTS["Synthetic hosts"]
         DECOYS["Decoy services"]
-        SENSORS["BlackSpider / Zeek / osquery"]
+        SENSORS["BlackSpider / Suricata / Zeek / Arkime<br/>Wazuh agent / osquery / Sysmon / Falco"]
+        EGRESS["Egress firewall<br/>(DOCKER-USER, default deny)"]
         HOSTS --- DECOYS
         HOSTS --- SENSORS
+        HOSTS --- EGRESS
     end
+
+    UFW["UFW host perimeter<br/>(default deny inbound)"]
+    MISPZ["MISP"]
 
     subgraph MGMT["PHANTOM MANAGEMENT"]
         INGEST["Controlled ingestion"]
@@ -681,8 +743,10 @@ flowchart LR
     end
 
     SENSORS -->|"Restricted telemetry path"| INGEST
-    BROWSER -->|"TLS / authenticated API"| API
+    BROWSER -->|"TLS / authenticated API"| UFW
+    UFW --> API
     POLICY -->|"Allowlisted lab-only control"| DECOYS
+    WORKER -.->|"enrichment lookups"| MISPZ
 ```
 
 Network segmentation must be enforced with firewall and container policy. Separate Docker networks or logical labels alone are not sufficient security controls.
@@ -704,6 +768,48 @@ Network segmentation must be enforced with firewall and container policy. Separa
 - Protect audit records.
 - Restrict outbound network access.
 - Do not expose real credentials or sensitive production data in synthetic assets.
+- Never expose the Wazuh API, MISP, Arkime viewer or any OpenSearch/Elasticsearch port outside the analyst zone.
+- Do not share lab observations to external MISP communities without an explicit team decision.
+
+### 11.4 Host firewall: UFW
+
+Two firewalls run on the lab host, each with a separate job. Keep them separate.
+
+| Firewall | Scope | Authority for | Owner |
+|---|---|---|---|
+| BlackSpider `deploy/egress-firewall.sh` | iptables `DOCKER-USER` and `INPUT` hooks on `br-honeynet` (`172.30.99.0/24`) | Default-deny **egress** from the decoy. The honeypot runs attacker commands for real, so this must be in place before any interaction. | Kishanth |
+| UFW | The host's own inbound and outbound traffic | Default-deny **perimeter**: who can reach SSH management, the decoy port, the dashboard and management services | Dharshan |
+
+**Docker bypasses UFW.** When a container port is published, Docker writes its own NAT and `FORWARD` rules, and that traffic never reaches UFW's `INPUT` rules. A `ufw deny` therefore does not protect a published container port. To deal with this:
+
+- Bind every published port to a specific address (`127.0.0.1:` or the analyst-zone interface), never to all interfaces by default. BlackSpider already binds its decoy to `127.0.0.1:2222` by default.
+- Filter container traffic in the `DOCKER-USER` chain, as BlackSpider's egress script does.
+- Prove the rules work by connecting from another machine; do not rely on reading `ufw status` (Section 19, item 8).
+
+**Baseline UFW policy (target).** The ports below are the products' usual defaults; confirm each against the deployed configuration.
+
+| Rule | Purpose |
+|---|---|
+| Allow management SSH (`22/tcp`) **from the admin address only**, added *before* `ufw enable` | Avoid locking the team out of the VM |
+| `default deny incoming`, `default deny routed` | Deny-by-default perimeter |
+| Allow the decoy SSH port only from the attack-simulator or demo network | Expose the trap, nothing else |
+| Allow the dashboard/API (HTTPS) only from the analyst zone | Analyst access |
+| Allow Wazuh agent ports (`1514/tcp`, `1515/tcp`) only from lab host addresses | Agent telemetry and enrollment |
+| Allow MISP and the Arkime viewer only from the analyst zone | Restricted management UIs |
+| No rule for PostgreSQL, the Wazuh API or OpenSearch/Elasticsearch | Never reachable from outside the host |
+| Outbound: allow only DNS, package mirrors, Suricata rule updates and MISP feeds; deny the rest once setup is done | Limit what a compromised host can reach |
+| `ufw logging low` (raise to `medium` while debugging) | Emit `[UFW BLOCK]` kernel log lines as evidence |
+
+**Coexistence check.** After every `ufw enable`, `ufw reload` and reboot, run BlackSpider's `egress-firewall.sh status` and confirm its chains are still hooked. Rule order after a restart depends on which service loads first.
+
+**Firewall logs as evidence.** Both firewalls write kernel log lines: UFW with the `[UFW BLOCK]` prefix, BlackSpider with `BLACKSPIDER_EGRESS_DROP:`. The Wazuh agent on the lab host collects the kernel log, and the Wazuh adapter normalizes these lines into `firewall_block` events (Section 5.2.2, one ingestion path). Confirm that the deployed Wazuh ruleset decodes both prefixes, and add a custom decoder if it does not.
+
+**Firewall profiles for the controller.** The controller's "apply firewall profile" action (Section 5.7) only chooses among predefined, versioned profiles stored in `firewall_profiles`. Examples: `baseline`, `isolate-host` (block a lab host from all other lab hosts except sensor telemetry) and `expose-decoy` (open one additional decoy port).
+
+- The action is typed: `ApplyFirewallProfile { host_id, profile_id, profile_version }`. The executor runs a fixed program with validated arguments. Nothing from telemetry is ever placed into a command string.
+- On VM-based lab hosts the profile is applied with UFW. On container-based lab hosts it is rendered as `DOCKER-USER` rules, because UFW does not filter container traffic by default.
+- Verification reads the active rules back and also queries osquery's `iptables` table. A mismatch records the action as `failed` or `uncertain` (Section 5.7), never as `success`.
+- `isolate-host` must never block the sensor telemetry path. A contained host that goes silent hides evidence.
 
 ---
 
@@ -736,6 +842,10 @@ A PostgreSQL-backed job table or transactional outbox is sufficient initially. D
 - Policy evaluation latency.
 - Action success, failure and uncertain counts.
 - Verification failures.
+- Capture drop counts for Suricata, Zeek and Arkime (dropped packets mean missing evidence).
+- Wazuh agent connection state per lab host.
+- Firewall block counts by prefix (`[UFW BLOCK]`, `BLACKSPIDER_EGRESS_DROP`).
+- MISP lookup latency and hit rate.
 
 Do not claim performance or detection improvements until they have been measured using repeatable tests.
 
@@ -757,6 +867,13 @@ Do not claim performance or detection improvements until they have been measured
 | Credential exposure | Unauthorized access | Synthetic-only credentials and secret management |
 | Network escape | Lab compromise reaches other systems | Segmentation, egress restrictions and least privilege |
 | Analyst privilege abuse | Unauthorized policy changes | RBAC and immutable audit trail |
+| Docker publishes ports past UFW | Management services exposed despite `ufw deny` | Bind published ports to specific addresses, filter in `DOCKER-USER`, test from another machine |
+| Sensor auto-response | Wazuh active response, Suricata IPS or Falco actions block the attacker, ending the deception outside the audit trail | Disable all sensor responses; only the PHANTOM controller acts |
+| Duplicate ingestion through Wazuh | Suricata or Sysmon events counted twice, inflating risk | One ingestion path per record; Wazuh does not forward them |
+| UFW lockout | Team loses access to the lab VM during setup | Allow admin SSH before `ufw enable`; keep console access |
+| `isolate-host` blocks telemetry | Contained host goes silent and evidence is lost | Profiles always keep the sensor telemetry path open; tested |
+| MISP feed treated as evidence | External intel inflates risk for lab activity | Enrichment stored separately and excluded from risk evidence counts unless a documented rule uses it |
+| Lab data shared externally | Lab observations leak through MISP sync | No external MISP sharing without an explicit team decision |
 
 ### 13.2 BlackSpider integration considerations
 
@@ -779,7 +896,7 @@ PHANTOM should preserve these limitations as sensor-quality metadata rather than
 ### 14.1 Test layers
 
 1. **Unit tests:** schema validation, normalization, deduplication, risk rules and policy matching.
-2. **Adapter tests:** recorded BlackSpider, Zeek and osquery fixtures.
+2. **Adapter tests:** recorded fixtures for every adapter: BlackSpider, Suricata EVE, Zeek logs, Wazuh alerts (including `[UFW BLOCK]` and `BLACKSPIDER_EGRESS_DROP` lines), osquery results, Falco events, Sysmon events and MISP responses.
 3. **Contract tests:** canonical event schema and API response stability.
 4. **Integration tests:** database persistence and worker recovery.
 5. **Correlation tests:** known scenarios with expected event relationships.
@@ -799,6 +916,12 @@ PHANTOM should preserve these limitations as sensor-quality metadata rather than
 - The LLM must not create nonexistent evidence references.
 - A failed action must not be reported as successful.
 - A malformed event must not crash the ingestion worker.
+- A Suricata or Sysmon event seen by both its own adapter and Wazuh must be stored once.
+- A MISP match must not appear as an observed event.
+- From outside the analyst zone, PostgreSQL, the Wazuh API, MISP, the Arkime viewer and OpenSearch must be unreachable, tested by real connection attempts.
+- From the decoy, outbound connections to the internet, the LAN and the host gateway must fail and must be logged.
+- After `ufw reload` and after a reboot, BlackSpider's egress chains must still be active.
+- `isolate-host` must not stop sensor telemetry from the isolated host.
 
 ### 14.3 Definition of done for the core demonstration
 
@@ -812,43 +935,48 @@ This is the minimum credible proof that PHANTOM works.
 
 ### P0 — Working evidence pipeline
 
-- Create backend and database.
-- Implement canonical event schema.
-- Build BlackSpider adapter.
-- Persist real sensor events.
-- Create investigation records.
-- Build basic timeline dashboard.
-- Display provenance and sensor health.
+- Create backend and database. *(Kishanth)*
+- Implement canonical event schema. *(Kishanth; reviewed by Dharshan and Amirtha)*
+- Build BlackSpider adapter. *(Kishanth)*
+- Apply BlackSpider egress firewall and UFW baseline; pass the isolation tests. *(Kishanth: egress; Dharshan: UFW)*
+- Persist real sensor events. *(Kishanth)*
+- Create investigation records. *(Kishanth)*
+- Build basic timeline dashboard. *(Amirtha: implementation; Kesivarshni: design)*
+- Display provenance and sensor health. *(Amirtha, Kesivarshni)*
 
-**Exit condition:** A real BlackSpider event is visible in a PHANTOM investigation.
+**Exit condition:** A real BlackSpider event is visible in a PHANTOM investigation, and the decoy cannot reach the internet or the management services.
 
 ### P1 — Explainable investigations
 
-- Add session and synthetic asset correlation.
-- Add evidence links.
-- Build investigation graph.
-- Add deterministic risk and confidence.
-- Add correlation tests.
+- Add session and synthetic asset correlation. *(Kishanth)*
+- Add evidence links. *(Kishanth)*
+- Build investigation graph. *(Amirtha; Kesivarshni: node and edge visual language)*
+- Add deterministic risk and confidence. *(Kishanth)*
+- Add correlation tests. *(Kishanth)*
+- Integrate Suricata and Wazuh, including firewall-log ingestion. *(Dharshan)*
+- Integrate Zeek with Community ID enabled. *(Amirtha)*
 
 **Exit condition:** A repeatable scenario creates explainable, evidence-backed links.
 
 ### P2 — Multi-sensor context and bounded adaptation
 
-- Integrate Zeek.
-- Integrate osquery if useful to the selected scenario.
-- Add cross-sensor correlation.
-- Implement allowlisted controller actions.
-- Add verification, idempotency and audit.
+- Add cross-sensor correlation (Community ID, BlackSpider `command_id`, firewall logs). *(Kishanth, with each sensor owner supplying fixtures)*
+- Implement allowlisted controller actions, including `ApplyFirewallProfile`. *(Kishanth: controller core; Dharshan: firewall profiles and executor)*
+- Add verification, idempotency and audit. *(Kishanth; Kesivarshni: osquery verification queries)*
+- Integrate osquery and Falco. *(Kesivarshni)*
+- Integrate Sysmon on non-honeypot lab hosts. *(Amirtha)*
+- Integrate MISP enrichment. *(Dharshan)*
 
 **Exit condition:** A supported evidence pattern triggers a safe lab-only action, and PHANTOM verifies and records the outcome.
 
 ### P3 — Intelligence and polish
 
-- Add evidence-grounded LLM summaries.
-- Add ATT&CK context where supported.
-- Add reports and export.
-- Improve metrics and interface.
-- Run end-to-end and isolation tests.
+- Add Arkime packet capture and "Open in Arkime" links. *(Dharshan; Amirtha: link in the evidence panel)*
+- Add evidence-grounded LLM summaries. *(Unassigned; decide after P2)*
+- Add ATT&CK context where supported. *(Kishanth: BlackSpider mappings; Dharshan: Suricata and Wazuh rule metadata)*
+- Add reports and export. *(Amirtha, Kesivarshni)*
+- Improve metrics and interface. *(Kesivarshni, Amirtha)*
+- Run end-to-end and isolation tests. *(All; Dharshan leads isolation tests)*
 
 **Exit condition:** An analyst can investigate, explain and report a scenario without relying on unsupported claims.
 
@@ -862,15 +990,17 @@ Use a deterministic, isolated scenario:
 2. Confirm BlackSpider is healthy.
 3. Generate a controlled interaction with a decoy SSH service.
 4. Observe the session and command events.
-5. Ingest and persist the events.
-6. Create or update an investigation.
-7. Show the timeline and raw-event provenance.
-8. Show only correlations supported by session or asset context.
-9. Display the risk rules and confidence separately.
-10. Trigger one predefined, lab-only deception policy.
-11. Verify the environment configuration changed as expected.
-12. Show the policy execution and audit record.
-13. Optionally generate an evidence-grounded investigation summary.
+5. The attacker tries an outbound download; show the BlackSpider network attempt, the firewall block and the Suricata/Zeek records linked in one investigation.
+6. Ingest and persist the events.
+7. Create or update an investigation.
+8. Show the timeline and raw-event provenance.
+9. Show only correlations supported by session, flow (Community ID) or asset context, each with its method and confidence.
+10. Show MISP enrichment for the destination, marked as context.
+11. Display the risk rules and confidence separately.
+12. Trigger one predefined, lab-only deception policy (for example `isolate-host` or `expose-decoy`).
+13. Verify the change by reading the rules back and with osquery; show that sensor telemetry kept flowing.
+14. Show the policy execution and audit record.
+15. Optionally open the flow in Arkime, and generate an evidence-grounded investigation summary.
 
 Do not present simulated events as live sensor output. Label seeded or replayed data clearly.
 
@@ -904,8 +1034,11 @@ Do not optimize for raw decoy interaction count alone. Measure evidence quality,
 | Database | PostgreSQL | Durable relational model and sufficient graph representation for MVP |
 | Queue | PostgreSQL-backed jobs/outbox initially | Avoid premature infrastructure |
 | Primary sensor | BlackSpider | Core behavioral deception capability |
-| Network sensor | Zeek | Adds network context without duplicating BlackSpider |
-| Host sensor | osquery | Adds host context when scenario requires it |
+| Network sensors | Suricata + Zeek, Arkime later | Alerts, protocol metadata and packets, joined by Community ID |
+| Host sensors | Wazuh, osquery, Sysmon, Falco | Each covers a distinct role (Section 5.2.1) |
+| Threat intelligence | MISP, enrichment only | Context without contaminating evidence |
+| Host firewall | UFW for the perimeter, BlackSpider script for decoy egress | UFW does not filter Docker container traffic by default |
+| Sensor responses | All disabled | The controller is the only component that changes the lab |
 | Risk engine | Deterministic rules | Explainability and testability |
 | Graph storage | Relational evidence links | Avoid premature graph database |
 | LLM | Optional, evidence-grounded | Useful explanation layer without execution authority |
@@ -926,8 +1059,13 @@ These items must be verified or decided during implementation:
 6. Define risk rules and weights using repeatable tests.
 7. Define the exact allowlisted controller actions.
 8. Validate network isolation with actual connectivity tests.
-9. Decide whether Zeek and osquery add enough value to the chosen demo.
+9. Confirm each sensor's role appears in the demo scenario; drop any that does not (Section 5.2.1).
 10. Decide whether an LLM is necessary after the evidence workflow works.
+11. Decide which adapter ingests `BLACKSPIDER_EGRESS_DROP` lines. BlackSpider can read them through `BLACKSPIDER_FIREWALL_LOG`, and Wazuh can collect them too; pick one path.
+12. Decide whether lab hosts are VMs (UFW per host) or containers (`DOCKER-USER` rules), since this changes how firewall profiles are applied.
+13. Decide whether Sysmon runs as Sysmon for Linux on lab hosts or on a Windows synthetic host, depending on the scenario.
+14. Size the demo VM for Arkime's search backend and MISP, or run them on a second machine.
+15. Confirm ownership of the unassigned work in Section 21.3.
 
 ---
 
@@ -935,11 +1073,105 @@ These items must be verified or decided during implementation:
 
 Build PHANTOM in this order:
 
-**BlackSpider → canonical ingestion → PostgreSQL persistence → investigation timeline → evidence correlation → explainable risk → bounded controller → additional sensors → optional LLM.**
+**BlackSpider + egress firewall + UFW baseline → canonical ingestion → PostgreSQL persistence → investigation timeline → evidence correlation → explainable risk → Suricata, Zeek, Wazuh → bounded controller → osquery, Falco, Sysmon, MISP → Arkime → optional LLM.**
 
 Do not begin with a large dashboard, a graph database, a multi-agent architecture or a broad collection of integrations. The project becomes credible when it can demonstrate one real sensor event moving through a reliable pipeline into an explainable investigation, followed by one safe and verified deception action.
 
 The first milestone is not “AI-powered adaptive defense.” It is a working, traceable evidence pipeline.
+
+---
+
+## 21. Team Ownership and Task Split
+
+### 21.1 Ownership
+
+| Member | Owns | Role summary |
+|---|---|---|
+| **Kishanth** | BlackSpider, its egress firewall and adapter; core backend *(proposed, see 21.3)* | Primary sensor and the evidence pipeline it feeds |
+| **Dharshan** | Wazuh, Suricata, UFW, MISP, Arkime; firewall profiles | Network and host detection, perimeter, enrichment, packet capture |
+| **Amirtha** | Frontend application; Zeek, Sysmon | The analyst app's data and behavior; network metadata and process telemetry |
+| **Kesivarshni** | UI design and component library; osquery, Falco | How the product looks and reads; host state, verification and container runtime |
+
+**Frontend vs UI.** Kesivarshni owns *what the analyst sees*: wireframes, design tokens (Tailwind theme), and stateless, reusable components with documented props. Amirtha owns *how the app works*: routing, API client, state, WebSocket updates, and wiring Kesivarshni's components to live data, including the React Flow graph logic. If a change touches data or state it is Amirtha's; if it touches only appearance it is Kesivarshni's.
+
+**Every sensor owner delivers the same four things:** deployment configuration (with any capability exceptions documented), an adapter in `phantom-ingestion` that maps to the canonical schema, recorded fixtures with adapter tests, and a health/last-seen signal. Kishanth reviews each adapter against the schema.
+
+### 21.2 Tasks by member and phase
+
+#### Kishanth: BlackSpider and evidence pipeline
+
+| Phase | Tasks | Done when |
+|---|---|---|
+| P0 | Confirm BlackSpider's real output formats (`auth_events`, `command_telemetry`, `network_attempts`, `detections`, `intent_output_log`) and settle Section 19 items 1–2 | Formats documented with sample records |
+| P0 | Run BlackSpider with `deploy/egress-firewall.sh apply` and pass the decoy egress tests in 14.2 | Outbound attempts fail and are logged |
+| P0 | Define canonical schema v1 and the adapter interface; share it before other adapters start | Schema reviewed by Dharshan and Amirtha |
+| P0 | BlackSpider adapter: tail JSONL files restart-safely and follow BlackSpider's file rotation without losing or duplicating lines; map intent output to `predicted` and detections to `inferred` | Adapter tests pass on recorded fixtures, including a rotation case |
+| P0 | Persistence, deduplication, investigation records | P0 exit condition met |
+| P1 | Session/asset correlation, evidence links, deterministic risk and confidence, correlation tests | P1 exit condition met |
+| P2 | Cross-sensor correlation; controller core (allowlist, idempotency, cooldowns, audit) | A policy runs once, is verified and audited |
+| P3 | ATT&CK context from BlackSpider's pinned mappings | Shown with its source |
+
+#### Dharshan: Wazuh, Suricata, UFW, MISP, Arkime
+
+| Phase | Tasks | Done when |
+|---|---|---|
+| P0 | UFW baseline (Section 11.4): admin SSH first, then default deny; bind published ports; check coexistence with BlackSpider's egress chains | Isolation tests in 14.2 pass from another machine |
+| P1 | Suricata on `br-honeynet` in IDS mode: EVE JSON with Community ID, ET Open rules via `suricata-update`, local rules for traffic to decoys; Suricata adapter | Fixture tests pass; a decoy probe produces an alert in PHANTOM |
+| P1 | Wazuh manager (no indexer or dashboard), agents on lab hosts, active response off, decoders for `[UFW BLOCK]` and `BLACKSPIDER_EGRESS_DROP`; Wazuh adapter; Wazuh does not forward Suricata or Sysmon events | Firewall blocks appear in PHANTOM as `firewall_block` events, each stored once |
+| P2 | Firewall profiles (`baseline`, `isolate-host`, `expose-decoy`) and the typed executor | Profiles apply, read back, and never cut sensor telemetry |
+| P2 | MISP instance, feeds, and an enrichment client writing `enrichments` records | Enrichment shown as context; never counted as observed |
+| P3 | Arkime capture and viewer; `pcap_refs` keyed by Community ID | "Open in Arkime" works for a demo flow |
+| P3 | Lead the isolation and segmentation test run | All 14.2 network tests pass |
+
+#### Amirtha: frontend, Zeek, Sysmon
+
+| Phase | Tasks | Done when |
+|---|---|---|
+| P0 | React + TypeScript app scaffold, routing, typed API client from `phantom-api-contracts` (with mocks until the API is live) | App runs against mocks |
+| P0 | Investigation timeline, provenance panel, sensor health view | A real BlackSpider event is visible with provenance |
+| P1 | Investigation graph (React Flow) sharing selection state with timeline and evidence panel; WebSocket updates with cursor-based resume | Selecting in one view selects in all; reconnect loses nothing |
+| P1 | Zeek on `br-honeynet` with JSON logs and Community ID; Zeek adapter | Zeek and Suricata records of one flow link by Community ID |
+| P2 | Sysmon on non-honeypot lab hosts (Section 19, item 13); Sysmon adapter | Process events with GUIDs appear in investigations |
+| P2 | Firewall-state view, MISP enrichment display, controller and audit screen data | Screens show live data |
+| P3 | Arkime links, reports and export | Report exports from a demo investigation |
+
+#### Kesivarshni: UI, osquery, Falco
+
+| Phase | Tasks | Done when |
+|---|---|---|
+| P0 | Wireframes for the five screens, investigation workspace first | Team agrees on layouts |
+| P0 | Design tokens and component library: event card, evidence-type badge, provenance block, sensor health chip | Amirtha uses components without restyling |
+| P0 | Visual rules: observed, correlated, inferred and predicted look different by more than color alone; risk and confidence are never merged into one gauge | Rules documented and applied |
+| P1 | Graph visual language for each node and edge type; keyboard and contrast accessibility | Graph readable without a legend lookup |
+| P2 | osquery on lab hosts: scheduled state queries plus controller verification queries (`listening_ports`, `processes`, `iptables`); osquery adapter | Controller verification uses osquery results |
+| P2 | Falco on the lab host with rules tuned for lab containers, JSON output, no response actions; Falco adapter | A shell spawned in a lab container appears in PHANTOM |
+| P3 | Demo polish, report layout, metrics view | Demo runs end to end on the final UI |
+
+### 21.3 Unassigned work (proposed owners: confirm as a team)
+
+These items were not assigned. The proposals below follow from who already owns the nearest work.
+
+| Work | Proposed owner | Reason |
+|---|---|---|
+| Core backend: `phantom-api`, `phantom-worker`, storage, migrations, correlation, risk, controller core | Kishanth | The P0 exit condition runs straight from the BlackSpider adapter through this code |
+| API authentication and RBAC | Kishanth | Lives in `phantom-api` |
+| Docker Compose, lab networks, VM sizing | Dharshan | Tied to UFW, capture interfaces and segmentation |
+| Synthetic enterprise model and scenario ground truth | Kishanth with Dharshan | Correlation tests and the demo depend on it |
+| Optional LLM layer | Undecided | Decide after P2 (Section 19, item 10) |
+
+Kishanth carries the most critical-path work. If P0 slips, move the controller core to Dharshan, who already owns the firewall executor.
+
+### 21.4 Handoffs between members
+
+| From → To | Deliverable | Needed by |
+|---|---|---|
+| Kishanth → all sensor owners | Canonical schema v1 and adapter interface | Start of P0 |
+| Kishanth → Amirtha | API contracts and mock responses | Start of P0 |
+| Kesivarshni → Amirtha | Design tokens and components with documented props | Mid P0 |
+| Sensor owners → Kishanth | Adapter, fixtures and tests for each sensor | End of the sensor's phase |
+| Dharshan → Kishanth | Firewall profile definitions and executor interface | Start of P2 |
+| Kesivarshni → Kishanth | osquery verification queries | Start of P2 |
+| Dharshan → Amirtha | Arkime session URL pattern | Start of P3 |
 
 ---
 
@@ -960,6 +1192,14 @@ The first milestone is not “AI-powered adaptive defense.” It is a working, t
 | Policy | A predefined condition and approved response |
 | Idempotency | Property that prevents repeating the same operation from creating duplicate effects |
 | Provenance | Information describing where evidence came from and how it was processed |
+| UFW | Uncomplicated Firewall, a front end to the Linux kernel firewall; PHANTOM's host perimeter |
+| `DOCKER-USER` | iptables chain Docker evaluates before its own rules; where container traffic must be filtered |
+| IDS | Intrusion detection system: alerts on traffic but does not block it (Suricata's mode here) |
+| EVE JSON | Suricata's JSON event output format |
+| Community ID | A standard hash of a flow's 5-tuple, used to join Suricata, Zeek and Arkime records |
+| Active response | Wazuh feature that runs actions on alerts; disabled in PHANTOM |
+| Enrichment | External context (for example from MISP) attached to evidence without changing it |
+| PCAP | Packet capture: recorded raw network traffic, stored in Arkime |
 
 ## Appendix B — Reference Architecture Status
 
