@@ -455,7 +455,7 @@ impl Adapter for OsqueryAdapter {
             observed_at,
             degraded,
             capture_drops: None,
-            details: Value::Object(details),
+            details,
         })
     }
 }
@@ -562,5 +562,46 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn observe_health_reports_version_and_query_failures() {
+        let adapter = OsqueryAdapter;
+        let info_payload = json!({
+            "name": "osquery_info",
+            "hostIdentifier": "lab-vm-01",
+            "unixTime": 1796364001,
+            "action": "added",
+            "columns": {"version": "5.14.1"}
+        });
+        let info_rec = RawRecord {
+            sensor_id: "osquery-01",
+            source_file: "osqueryd.results.log",
+            source_offset: 0,
+            payload: &info_payload,
+        };
+        let obs = adapter.observe_health(&info_rec).expect("health");
+        assert!(!obs.degraded);
+        assert_eq!(obs.details.get("osquery_version"), Some(&json!("5.14.1")));
+
+        let err_payload = json!({
+            "name": "iptables",
+            "hostIdentifier": "lab-vm-01",
+            "unixTime": 1796364010,
+            "status": 1,
+            "error": "no such table: iptables"
+        });
+        let err_rec = RawRecord {
+            sensor_id: "osquery-01",
+            source_file: "osqueryd.results.log",
+            source_offset: 1,
+            payload: &err_payload,
+        };
+        let err_obs = adapter.observe_health(&err_rec).expect("error health");
+        assert!(err_obs.degraded);
+        assert_eq!(
+            err_obs.details.get("error"),
+            Some(&json!("no such table: iptables"))
+        );
     }
 }
