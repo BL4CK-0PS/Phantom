@@ -109,12 +109,6 @@ export function EvidenceDetails({
   const tags = Array.isArray(event.data.tags)
     ? event.data.tags.filter((item): item is string => typeof item === 'string' && item.length > 0)
     : [];
-  const containerName =
-    typeof event.data.container_name === 'string'
-      ? event.data.container_name
-      : typeof event.data.containerName === 'string'
-        ? event.data.containerName
-        : undefined;
 
   return (
     <div className="flex flex-col gap-4">
@@ -188,51 +182,6 @@ export function EvidenceDetails({
           <p className="text-text-muted mt-1 text-[0.6875rem]">
             Attached by sensor rule metadata — not independent confirmation.
           </p>
-        </div>
-      ) : null}
-
-      {event.process ? (
-        <div data-testid="process-details">
-          <h3 className="text-text-muted mb-1 text-xs font-semibold tracking-wide uppercase">
-            Process &amp; container
-          </h3>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-            {event.process.name ? (
-              <>
-                <dt className="text-text-muted">Process</dt>
-                <dd className="font-mono">{event.process.name}</dd>
-              </>
-            ) : null}
-            {event.process.pid === undefined ? null : (
-              <>
-                <dt className="text-text-muted">PID</dt>
-                <dd className="font-mono tabular-nums">{event.process.pid}</dd>
-              </>
-            )}
-            {event.process.exe ? (
-              <>
-                <dt className="text-text-muted">Executable</dt>
-                <dd className="font-mono break-all">{event.process.exe}</dd>
-              </>
-            ) : null}
-            {event.process.cmdline ? (
-              <>
-                <dt className="text-text-muted">Command line</dt>
-                <dd className="bg-surface-inset rounded px-2 py-1">
-                  <CommandText text={event.process.cmdline} />
-                </dd>
-              </>
-            ) : null}
-            {event.process.containerId || containerName ? (
-              <>
-                <dt className="text-text-muted">Container</dt>
-                <dd className="font-mono break-all">
-                  {containerName ? `${containerName} ` : ''}
-                  {event.process.containerId ? `(${event.process.containerId})` : ''}
-                </dd>
-              </>
-            ) : null}
-          </dl>
         </div>
       ) : null}
 
@@ -376,9 +325,7 @@ function ArkimePcapSection({
 }) {
   if (pcapLoading) {
     return (
-      <p className="text-text-muted mt-2 text-[0.6875rem]">
-        Checking packet capture reference…
-      </p>
+      <p className="text-text-muted mt-2 text-[0.6875rem]">Checking packet capture reference…</p>
     );
   }
   if (pcapRef === undefined) return null;
@@ -438,66 +385,78 @@ function SensorSpecificDetails({ event }: { event: PhantomEvent }) {
     const user = strField(data, 'user');
     const computer = strField(data, 'computer');
     const eventId = strField(data, 'event_id');
+    const containerName = strField(data, 'container_name') ?? strField(data, 'containerName');
     return (
       <div data-testid="sensor-detail-sysmon">
-        <h3 className="text-text-muted mb-1 text-xs font-semibold tracking-wide uppercase">
-          Process & Sysmon details
-        </h3>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-          {eventId ? (
-            <>
-              <dt className="text-text-muted">Sysmon Event ID</dt>
-              <dd className="font-mono">{eventId}</dd>
-            </>
+        <div data-testid="process-details">
+          <h3 className="text-text-muted mb-1 text-xs font-semibold tracking-wide uppercase">
+            {event.source.sensor === 'sysmon' ? 'Process & Sysmon details' : 'Process & container'}
+          </h3>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+            {eventId ? (
+              <>
+                <dt className="text-text-muted">Sysmon Event ID</dt>
+                <dd className="font-mono">{eventId}</dd>
+              </>
+            ) : null}
+            {computer ? (
+              <>
+                <dt className="text-text-muted">Host</dt>
+                <dd className="font-mono">{computer}</dd>
+              </>
+            ) : null}
+            {user ? (
+              <>
+                <dt className="text-text-muted">User</dt>
+                <dd className="font-mono">{user}</dd>
+              </>
+            ) : null}
+            {event.process?.name ? (
+              <>
+                <dt className="text-text-muted">Process</dt>
+                <dd className="font-mono">{event.process.name}</dd>
+              </>
+            ) : null}
+            {event.process?.pid !== undefined ? (
+              <>
+                <dt className="text-text-muted">PID</dt>
+                <dd className="font-mono tabular-nums">{event.process.pid}</dd>
+              </>
+            ) : null}
+            {event.process?.exe ? (
+              <>
+                <dt className="text-text-muted">Executable</dt>
+                <dd className="font-mono break-all">{event.process.exe}</dd>
+              </>
+            ) : null}
+            {event.process?.guid ? (
+              <>
+                <dt className="text-text-muted">ProcessGuid</dt>
+                <dd className="font-mono break-all">{event.process.guid}</dd>
+              </>
+            ) : null}
+            {parentGuid ? (
+              <>
+                <dt className="text-text-muted">ParentProcessGuid</dt>
+                <dd className="font-mono break-all">{parentGuid}</dd>
+              </>
+            ) : null}
+            {event.process?.containerId || containerName ? (
+              <>
+                <dt className="text-text-muted">Container</dt>
+                <dd className="font-mono break-all">
+                  {containerName ? `${containerName} ` : ''}
+                  {event.process?.containerId ? `(${event.process.containerId})` : ''}
+                </dd>
+              </>
+            ) : null}
+          </dl>
+          {event.process?.cmdline ? (
+            <div className="border-border-subtle bg-surface-inset mt-1.5 rounded border px-2 py-1">
+              <CommandText text={event.process.cmdline} />
+            </div>
           ) : null}
-          {computer ? (
-            <>
-              <dt className="text-text-muted">Host</dt>
-              <dd className="font-mono">{computer}</dd>
-            </>
-          ) : null}
-          {user ? (
-            <>
-              <dt className="text-text-muted">User</dt>
-              <dd className="font-mono">{user}</dd>
-            </>
-          ) : null}
-          {event.process?.pid !== undefined ? (
-            <>
-              <dt className="text-text-muted">PID</dt>
-              <dd className="font-mono">{event.process.pid}</dd>
-            </>
-          ) : null}
-          {event.process?.exe ? (
-            <>
-              <dt className="text-text-muted">Executable</dt>
-              <dd className="font-mono break-all">{event.process.exe}</dd>
-            </>
-          ) : null}
-          {event.process?.guid ? (
-            <>
-              <dt className="text-text-muted">ProcessGuid</dt>
-              <dd className="font-mono break-all">{event.process.guid}</dd>
-            </>
-          ) : null}
-          {parentGuid ? (
-            <>
-              <dt className="text-text-muted">ParentProcessGuid</dt>
-              <dd className="font-mono break-all">{parentGuid}</dd>
-            </>
-          ) : null}
-          {event.process?.containerId ? (
-            <>
-              <dt className="text-text-muted">Container</dt>
-              <dd className="font-mono break-all">{event.process.containerId}</dd>
-            </>
-          ) : null}
-        </dl>
-        {event.process?.cmdline ? (
-          <div className="border-border-subtle bg-surface-inset mt-1.5 rounded border px-2 py-1">
-            <CommandText text={event.process.cmdline} />
-          </div>
-        ) : null}
+        </div>
       </div>
     );
   }
