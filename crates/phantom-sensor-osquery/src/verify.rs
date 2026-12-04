@@ -1121,8 +1121,10 @@ mod tests {
     #[test]
     fn host_mismatch_and_predating_observation_return_uncertain() {
         let obs = load_verification_fixture("listening_decoy_verified");
-        let mut cfg = OsqueryVerifierConfig::default();
-        cfg.expected_host = Some("other-host".into());
+        let mut cfg = OsqueryVerifierConfig {
+            expected_host: Some("other-host".into()),
+            ..Default::default()
+        };
         cfg.decoys.insert(
             "ast_decoy_ssh".into(),
             DecoyExpectation {
