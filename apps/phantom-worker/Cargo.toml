@@ -14,7 +14,9 @@ phantom-misp = { path = "../../crates/phantom-misp" }
 phantom-sensor-falco = { path = "../../crates/phantom-sensor-falco" }
 phantom-sensor-osquery = { path = "../../crates/phantom-sensor-osquery" }
 phantom-sensor-suricata = { path = "../../crates/phantom-sensor-suricata" }
+phantom-sensor-sysmon = { path = "../../crates/phantom-sensor-sysmon" }
 phantom-sensor-wazuh = { path = "../../crates/phantom-sensor-wazuh" }
+phantom-sensor-zeek = { path = "../../crates/phantom-sensor-zeek" }
 phantom-controller.workspace = true
 phantom-correlation.workspace = true
 phantom-domain.workspace = true

@@ -1,0 +1,29 @@
+# Zeek capture service for the PHANTOM lab VM
+# Owner: Amirtha (docs/sensors/zeek.md, docs/operations/deployment.md)
+#
+# Capability exceptions (architecture §5.2.2):
+#   - NET_ADMIN, NET_RAW: required for passive packet capture on br-honeynet.
+#   - network_mode: host: required so Zeek can attach directly to br-honeynet.
+#   - Verify the zeek/zeek image tag against the deployed release before use.
+
+services:
+  zeek:
+    image: zeek/zeek:7.0.4
+    container_name: phantom-zeek
+    restart: unless-stopped
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    working_dir: /logs
+    # -C ignores TCP/UDP checksum errors common on Linux bridge interfaces with checksum offloading.
+    command: ["zeek", "-i", "br-honeynet", "-C", "/usr/local/zeek/share/zeek/site/phantom/local.zeek"]
+    volumes:
+      - ./site:/usr/local/zeek/share/zeek/site/phantom:ro
+      - ${ZEEK_LOG_DIR:-./logs}:/logs
+    mem_limit: 512m
+    cpus: "1.0"

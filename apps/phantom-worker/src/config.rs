@@ -20,10 +20,17 @@ pub enum SourceFormat {
     OsqueryResults,
     /// Raw Falco `events.json` (`phantom-sensor-falco`).
     FalcoJson,
+    /// Raw Zeek JSON logs (`conn`, `dns`, `http`, `ssl`, `ssh`, `notice`) (`phantom-sensor-zeek`).
+    ZeekJson,
+    /// Periodic Zeek `capture_loss.log` health feed (`phantom-sensor-zeek`).
+    ZeekCaptureLoss,
+    /// Sysmon XML wrapped in rsyslog JSON envelope (`phantom-sensor-sysmon`).
+    SysmonJson,
 }
 
 impl SourceFormat {
-    pub const SUPPORTED: &'static str = "canonical, suricata-eve, wazuh-alerts, osquery-results, falco-json";
+    pub const SUPPORTED: &'static str =
+        "canonical, suricata-eve, wazuh-alerts, osquery-results, falco-json, zeek-json, zeek-capture-loss, sysmon-json";
 
     fn parse(s: &str) -> Option<Self> {
         match s {
@@ -32,6 +39,9 @@ impl SourceFormat {
             "wazuh-alerts" => Some(SourceFormat::WazuhAlerts),
             "osquery-results" => Some(SourceFormat::OsqueryResults),
             "falco-json" => Some(SourceFormat::FalcoJson),
+            "zeek-json" => Some(SourceFormat::ZeekJson),
+            "zeek-capture-loss" => Some(SourceFormat::ZeekCaptureLoss),
+            "sysmon-json" => Some(SourceFormat::SysmonJson),
             _ => None,
         }
     }
@@ -45,6 +55,8 @@ impl SourceFormat {
             SourceFormat::WazuhAlerts => kind == SensorKind::Wazuh,
             SourceFormat::OsqueryResults => kind == SensorKind::Osquery,
             SourceFormat::FalcoJson => kind == SensorKind::Falco,
+            SourceFormat::ZeekJson | SourceFormat::ZeekCaptureLoss => kind == SensorKind::Zeek,
+            SourceFormat::SysmonJson => kind == SensorKind::Sysmon,
         }
     }
 }
@@ -160,6 +172,16 @@ mod tests {
         assert!(parse_sources("x=suricata:wazuh-alerts:/a").is_err(), "alerts read as suricata");
         assert!(parse_sources("x=wazuh:osquery-results:/a").is_err(), "osquery read as wazuh");
         assert!(parse_sources("x=wazuh:falco-json:/a").is_err(), "falco read as wazuh");
+        assert!(parse_sources("x=suricata:zeek-json:/a").is_err(), "zeek read as suricata");
+        assert!(parse_sources("x=wazuh:sysmon-json:/a").is_err(), "sysmon read as wazuh");
+
+        let zeek_sysmon = parse_sources(
+            "zeek-conn=zeek:zeek-json:/logs/conn.log;zeek-loss=zeek:zeek-capture-loss:/logs/capture_loss.log;sysmon-lab-01=sysmon:sysmon-json:/var/log/phantom/sysmon.jsonl",
+        )
+        .expect("valid zeek and sysmon");
+        assert_eq!(zeek_sysmon[0].format, SourceFormat::ZeekJson);
+        assert_eq!(zeek_sysmon[1].format, SourceFormat::ZeekCaptureLoss);
+        assert_eq!(zeek_sysmon[2].format, SourceFormat::SysmonJson);
     }
 
     #[test]

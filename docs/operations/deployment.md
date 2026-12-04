@@ -70,7 +70,7 @@ Measure with `docker stats --no-stream` after each step. If memory runs short, s
 
 | Variable | Meaning |
 |---|---|
-| `PHANTOM_SOURCES` | Add `suricata-01=suricata:suricata-eve:<eve.json>` and `wazuh-01=wazuh:wazuh-alerts:<alerts.json>`. Raw formats are locked to their sensor kind. |
+| `PHANTOM_SOURCES` | Add `suricata-01=suricata:suricata-eve:<eve.json>`, `wazuh-01=wazuh:wazuh-alerts:<alerts.json>`, Zeek JSON streams (`zeek-conn=zeek:zeek-json:<conn.log>`, `zeek-loss=zeek:zeek-capture-loss:<capture_loss.log>`), and Sysmon (`sysmon-01=sysmon:sysmon-json:<sysmon.jsonl>`). Raw formats are locked to their sensor kind. |
 | `PHANTOM_SENSOR_STALE_SECS` | Silence after which a source is reported stale (default 300). |
 | `PHANTOM_MISP_URL`, `PHANTOM_MISP_API_KEY`, `PHANTOM_MISP_CA_CERT` | Enable MISP enrichment. Unset = off; invalid = the worker refuses to start. |
 | `PHANTOM_MISP_INTERNAL_CIDRS`, `PHANTOM_MISP_INTERNAL_DOMAINS` | The lab's own (possibly public) networks and domain suffixes, never sent to MISP. Built-in private and special-purpose ranges are always excluded. |

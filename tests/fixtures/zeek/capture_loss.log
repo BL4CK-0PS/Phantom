@@ -1,0 +1,2 @@
+{"ts":"2026-12-04T06:00:05.000000Z","ts_delta":60.0,"peer":"zeek-br-honeynet","gaps":2,"acks":1400,"percent_lost":0.1428}
+{"ts":"2026-12-04T06:01:05.000000Z","ts_delta":60.0,"peer":"zeek-br-honeynet","gaps":0,"acks":1200,"percent_lost":0.0}

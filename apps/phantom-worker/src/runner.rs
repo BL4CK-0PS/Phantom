@@ -20,7 +20,9 @@ use phantom_ingestion::{
 use phantom_sensor_falco::FalcoAdapter;
 use phantom_sensor_osquery::OsqueryAdapter;
 use phantom_sensor_suricata::SuricataAdapter;
+use phantom_sensor_sysmon::SysmonAdapter;
 use phantom_sensor_wazuh::WazuhAdapter;
+use phantom_sensor_zeek::ZeekAdapter;
 use phantom_storage::ingest::{IngestBatch, IngestStats, RawEventInsert, SensorRegistration, StoredCursor};
 use phantom_storage::{control, events, ingest, investigations, views, PgPool};
 use serde_json::json;
@@ -56,6 +58,8 @@ pub fn build_sources(configs: Vec<SourceConfig>) -> Vec<Source> {
                 SourceFormat::WazuhAlerts => Box::new(WazuhAdapter::default()),
                 SourceFormat::OsqueryResults => Box::new(OsqueryAdapter),
                 SourceFormat::FalcoJson => Box::new(FalcoAdapter),
+                SourceFormat::ZeekJson | SourceFormat::ZeekCaptureLoss => Box::new(ZeekAdapter),
+                SourceFormat::SysmonJson => Box::new(SysmonAdapter),
             };
             Source { config, adapter, health: std::sync::Mutex::new(SourceHealth::default()) }
         })
@@ -116,7 +120,10 @@ pub async fn record_health(pool: &PgPool, sources: &[Source], stale_after: Durat
             Ok(g) => g.clone(),
             Err(p) => p.into_inner().clone(),
         };
-        let periodic = cfg.format == SourceFormat::SuricataEve;
+        let periodic = matches!(
+            cfg.format,
+            SourceFormat::SuricataEve | SourceFormat::ZeekCaptureLoss
+        );
         let (status, mut details) = assess_health(&snapshot, periodic, stale_after, now);
         let due = match snapshot.last_recorded {
             None => true,
