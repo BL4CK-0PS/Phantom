@@ -463,7 +463,15 @@ impl Adapter for OsqueryAdapter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use phantom_ingestion::{LineOutcome, process_line};
+    use phantom_ingestion::{LineOutcome, TailLine, process_line};
+
+    fn tail(offset: u64, text: &str) -> TailLine {
+        TailLine {
+            offset,
+            text: text.to_owned(),
+            oversized: false,
+        }
+    }
 
     fn fixture(name: &str) -> String {
         let p = format!(
@@ -479,9 +487,12 @@ mod tests {
         let content = fixture("listening-ports.jsonl");
         let mut events = Vec::new();
         for (idx, line) in content.lines().filter(|l| !l.trim().is_empty()).enumerate() {
-            match process_line(&adapter, "osquery-01", "osqueryd.results.log", line) {
+            let t = tail(idx as u64, line);
+            match process_line(&adapter, "osquery-01", "osqueryd.results.log", &t) {
                 LineOutcome::Accepted { events: evs, .. } => events.extend(evs),
-                LineOutcome::Quarantined { error, .. } => panic!("line {idx} quarantined: {error}"),
+                LineOutcome::Quarantined { reason, .. } => {
+                    panic!("line {idx} quarantined: {reason}")
+                }
             }
         }
         assert_eq!(events.len(), 2);
@@ -493,9 +504,9 @@ mod tests {
         assert_ne!(events[0].dedup_key, events[1].dedup_key);
 
         // Replaying line 0 gives identical deterministic dedup_key.
-        let first_line = content.lines().next().expect("line");
+        let first_line = tail(0, content.lines().next().expect("line"));
         let LineOutcome::Accepted { events: replay, .. } =
-            process_line(&adapter, "osquery-01", "osqueryd.results.log", first_line)
+            process_line(&adapter, "osquery-01", "osqueryd.results.log", &first_line)
         else {
             panic!("expected accepted");
         };
@@ -506,9 +517,9 @@ mod tests {
     fn normalizes_processes_snapshot_and_empty_snapshot() {
         let adapter = OsqueryAdapter;
         let snap = fixture("processes-snapshot.jsonl");
-        let line = snap.lines().find(|l| !l.trim().is_empty()).expect("line");
+        let line = tail(0, snap.lines().find(|l| !l.trim().is_empty()).expect("line"));
         let LineOutcome::Accepted { events, .. } =
-            process_line(&adapter, "osquery-01", "osqueryd.results.log", line)
+            process_line(&adapter, "osquery-01", "osqueryd.results.log", &line)
         else {
             panic!("expected accepted");
         };
@@ -520,10 +531,10 @@ mod tests {
         );
 
         let empty = fixture("empty-snapshot.jsonl");
-        let empty_line = empty.lines().find(|l| !l.trim().is_empty()).expect("line");
+        let empty_line = tail(0, empty.lines().find(|l| !l.trim().is_empty()).expect("line"));
         let LineOutcome::Accepted {
             events: empty_evs, ..
-        } = process_line(&adapter, "osquery-01", "osqueryd.results.log", empty_line)
+        } = process_line(&adapter, "osquery-01", "osqueryd.results.log", &empty_line)
         else {
             panic!("empty snapshot must be accepted with zero events");
         };
@@ -534,12 +545,9 @@ mod tests {
     fn normalizes_iptables_snapshot_keeping_cidr_in_data() {
         let adapter = OsqueryAdapter;
         let content = fixture("iptables-rules.jsonl");
-        let line = content
-            .lines()
-            .find(|l| !l.trim().is_empty())
-            .expect("line");
+        let line = tail(0, content.lines().find(|l| !l.trim().is_empty()).expect("line"));
         let LineOutcome::Accepted { events, .. } =
-            process_line(&adapter, "osquery-01", "osqueryd.results.log", line)
+            process_line(&adapter, "osquery-01", "osqueryd.results.log", &line)
         else {
             panic!("expected accepted");
         };
@@ -553,9 +561,10 @@ mod tests {
         for fname in ["failed-query.jsonl", "malformed.jsonl"] {
             let content = fixture(fname);
             for (idx, line) in content.lines().filter(|l| !l.trim().is_empty()).enumerate() {
+                let t = tail(idx as u64, line);
                 assert!(
                     matches!(
-                        process_line(&adapter, "osquery-01", "osqueryd.results.log", line),
+                        process_line(&adapter, "osquery-01", "osqueryd.results.log", &t),
                         LineOutcome::Quarantined { .. }
                     ),
                     "{fname} line {idx} should be quarantined"
