@@ -1,4 +1,4 @@
-name: Linux Validation (Rust & Sensors)
+name: Linux Validation (Rust, Postgres, Sensors & Frontend)
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   rust-and-osquery-check:
-    name: Rust workspace & osquery offline checks
+    name: Rust workspace & sensor offline checks
     runs-on: ubuntu-latest
     env:
       CARGO_TERM_COLOR: always
@@ -76,3 +76,67 @@ jobs:
         if: ${{ !cancelled() && steps.fmt_all.outcome == 'failure' }}
         run: |
           echo "::notice::cargo fmt --all -- --check exited non-zero (pre-existing unformatted workspace files outside P2 sensor crates)."
+
+  postgres-integration:
+    name: Rust & PostgreSQL 17 integration tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: phantom
+          POSTGRES_PASSWORD: phantom_ci_password
+          POSTGRES_DB: phantom
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CARGO_TERM_COLOR: always
+      PHANTOM_TEST_DATABASE_URL: postgres://phantom:phantom_ci_password@127.0.0.1:5432/phantom
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run full workspace tests including ignored PostgreSQL integration tests
+        run: cargo test --workspace -- --include-ignored --nocapture
+
+  frontend-check:
+    name: Frontend build, contrast, lint & Vitest checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check theme WCAG contrast pairs
+        run: npm run check:contrast
+
+      - name: Run oxlint
+        run: npm run lint
+
+      - name: Run Vitest suite
+        run: npm test
+
+      - name: Run TypeScript & Vite production build
+        run: npm run build
