@@ -103,9 +103,11 @@ Current URL view switching is managed by `useWorkspaceSelection.ts` (`?view=<nam
 
 ---
 
-## 7. Known Limitations & Dependencies
+## 7. Completed Integration & Remaining Hardware Dependencies
 
-- **Fixture-backed preview shells:** All five screens currently display explicitly labeled synthetic preview fixtures (`src/features/investigation/__fixtures__/previewScenario.ts` and `src/features/preview/previewScreens.ts`) until `src/api/` and `phantom-api` integration is wired.
-- **Backend `/reports` endpoint:** Per [API reference](../reference/api.md), `GET /api/v1/reports` currently returns `501 not_implemented`; `ReportsScreen` synthesizes reports client-side (with JSON export and print styling) from investigation, event provenance, graph, risk/confidence, controller execution, and sensor health props.
-- **Graph node timestamps:** `GraphNode` in `crates/phantom-correlation/src/graph.rs` currently omits `timestamp`; `mapping.ts` handles missing `timestamp` by falling back to deterministic `id` ordering.
-- **Live lab VM validation:** Runtime checks against `osqueryd`, `falco`, `zeek`, `sysmon`, and `PHANTOM_TEST_DATABASE_URL` PostgreSQL tests remain pending Linux lab VM / database deployment.
+- **Live API & WebSocket container:** [LiveApiViews.tsx](../../frontend/src/app/LiveApiViews.tsx) wires `apiClient` + TanStack Query hooks (`src/api/queries.ts`) + `PhantomNotificationSocket` (`src/lib/ws.ts`) across all five screens, with CSRF `POST /auth/login` authentication and explicit fallback buttons to `?mode=preview` when `/api/v1/me` is unreachable.
+- **MSW & Preview modes:** `?mocks=1` (or `VITE_USE_MOCKS=true`) enables Mock Service Worker handlers (`src/api/mocks/handlers.ts`), while `?mode=preview` loads explicit static fixtures (`previewScenario.ts` / `previewScreens.ts`) — both visibly labeled in the header.
+- **Backend `/reports` endpoint:** `GET /api/v1/reports` is implemented in [routes.rs](../../apps/phantom-api/src/routes.rs) returning `InvestigationReport` (`epistemic_counts`, `summary_claims`, `events`, `graph`, `risk`, `enrichments`, `executions`, `sensors`, `quarantined_last_24h`), consumed by `ReportsScreen` with Markdown and JSON export.
+- **Desktop graph framing:** `InvestigationWorkspace.tsx`, `Panel.tsx`, and `EvidenceGraph.tsx` bound the desktop Evidence Graph panel to viewport height (`lg:h-[calc(100vh-11rem)]`) with `ResizeObserver` `fitView`, keeping all 20 nodes above the fold at `1280x800` and `390x844`.
+- **Graph node timestamps:** `GraphNode` in `crates/phantom-correlation/src/graph.rs` omits `timestamp`; `mapping.ts` handles missing `timestamp` by falling back to deterministic `id` ordering.
+- **Live lab VM & PostgreSQL CI:** Runtime checks against `osqueryd`, `falco`, `zeek`, `sysmon` require the Linux lab VM; PostgreSQL 17 integration tests (`PHANTOM_TEST_DATABASE_URL`) are configured in `.github/workflows/ci-linux.yml`.
