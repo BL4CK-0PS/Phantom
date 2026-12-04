@@ -64,7 +64,10 @@ fn parse_osquery_time(rec: &Obj) -> Result<(DateTime<Utc>, String), NormalizeErr
             _ => return Err(invalid("unixTime", "expected integer or numeric string")),
         };
         if secs_i64 <= 0 {
-            return Err(invalid("unixTime", "timestamp must be positive Unix epoch seconds"));
+            return Err(invalid(
+                "unixTime",
+                "timestamp must be positive Unix epoch seconds",
+            ));
         }
         let dt = DateTime::<Utc>::from_timestamp(secs_i64, 0)
             .ok_or_else(|| invalid("unixTime", "epoch timestamp out of UTC range"))?;
@@ -101,7 +104,10 @@ fn parse_i64_field(row: &Obj, key: &'static str) -> Result<Option<i64>, Normaliz
     }
 }
 
-fn opt_nonempty_str<'a>(row: &'a Obj, key: &'static str) -> Result<Option<&'a str>, NormalizeError> {
+fn opt_nonempty_str<'a>(
+    row: &'a Obj,
+    key: &'static str,
+) -> Result<Option<&'a str>, NormalizeError> {
     Ok(opt_str(row, key)?.map(str::trim).filter(|s| !s.is_empty()))
 }
 
@@ -214,7 +220,12 @@ fn extract_network(row: &Obj) -> Result<Option<NetworkInfo>, NormalizeError> {
     let dst_port = opt_u16_str_or_num(row, "dst_port")?;
     let proto = normalize_protocol(row)?;
 
-    if src_ip.is_none() && src_port.is_none() && dst_ip.is_none() && dst_port.is_none() && proto.is_none() {
+    if src_ip.is_none()
+        && src_port.is_none()
+        && dst_ip.is_none()
+        && dst_port.is_none()
+        && proto.is_none()
+    {
         return Ok(None);
     }
 
@@ -230,17 +241,26 @@ fn extract_network(row: &Obj) -> Result<Option<NetworkInfo>, NormalizeError> {
 
 fn check_not_failed_query(rec: &Obj) -> Result<(), NormalizeError> {
     if let Some(err) = opt_nonempty_str(rec, "error")? {
-        return Err(invalid("error", format!("osquery query execution error: {err}")));
+        return Err(invalid(
+            "error",
+            format!("osquery query execution error: {err}"),
+        ));
     }
     if let Some(status) = rec.get("status").filter(|v| !v.is_null()) {
         match status {
             Value::Number(n) if n.as_i64() == Some(0) => {}
             Value::String(s) if s.eq_ignore_ascii_case("ok") || s == "0" => {}
             Value::Number(n) => {
-                return Err(invalid("status", format!("osquery query failed with status {n}")));
+                return Err(invalid(
+                    "status",
+                    format!("osquery query failed with status {n}"),
+                ));
             }
             Value::String(s) => {
-                return Err(invalid("status", format!("osquery query failed with status {s:?}")));
+                return Err(invalid(
+                    "status",
+                    format!("osquery query failed with status {s:?}"),
+                ));
             }
             _ => return Err(invalid("status", "unexpected status field type")),
         }
@@ -284,7 +304,13 @@ fn row_to_event(
     let row_hash = sha256_hex(row_canonical.as_bytes());
     let key = dedup_key(
         SensorKind::Osquery,
-        &[query_name, host_identifier, source_time_raw, action, &row_hash],
+        &[
+            query_name,
+            host_identifier,
+            source_time_raw,
+            action,
+            &row_hash,
+        ],
     );
 
     Ok(NormalizedEvent {
@@ -343,16 +369,19 @@ impl Adapter for OsqueryAdapter {
             if let Some(act) = action
                 && act != "snapshot"
             {
-                return Err(invalid("action", "snapshot records must have action=\"snapshot\" or omit action"));
+                return Err(invalid(
+                    "action",
+                    "snapshot records must have action=\"snapshot\" or omit action",
+                ));
             }
             let rows = snap_val
                 .as_array()
                 .ok_or_else(|| invalid("snapshot", "expected an array of row objects"))?;
             let mut out = Vec::with_capacity(rows.len());
             for row_val in rows {
-                let row = row_val
-                    .as_object()
-                    .ok_or_else(|| invalid("snapshot", "each snapshot row must be a JSON object"))?;
+                let row = row_val.as_object().ok_or_else(|| {
+                    invalid("snapshot", "each snapshot row must be a JSON object")
+                })?;
                 out.push(row_to_event(
                     query_name,
                     host_identifier,
@@ -369,7 +398,10 @@ impl Adapter for OsqueryAdapter {
         if let Some(col_val) = columns {
             let act = action.ok_or(NormalizeError::MissingField("action"))?;
             if act != "added" && act != "removed" {
-                return Err(invalid("action", "differential records require action=\"added\" or \"removed\""));
+                return Err(invalid(
+                    "action",
+                    "differential records require action=\"added\" or \"removed\"",
+                ));
             }
             let row = col_val
                 .as_object()
@@ -390,7 +422,10 @@ impl Adapter for OsqueryAdapter {
 
     fn observe_health(&self, record: &RawRecord<'_>) -> Option<HealthObservation> {
         let rec = record.payload.as_object()?;
-        let observed_at = parse_osquery_time(rec).ok().map(|(t, _)| t).unwrap_or_else(Utc::now);
+        let observed_at = parse_osquery_time(rec)
+            .ok()
+            .map(|(t, _)| t)
+            .unwrap_or_else(Utc::now);
         let degraded = check_not_failed_query(rec).is_err();
         let query_name = rec.get("name").and_then(Value::as_str);
         let host = rec.get("hostIdentifier").and_then(Value::as_str);
@@ -486,8 +521,9 @@ mod tests {
 
         let empty = fixture("empty-snapshot.jsonl");
         let empty_line = empty.lines().find(|l| !l.trim().is_empty()).expect("line");
-        let LineOutcome::Accepted { events: empty_evs, .. } =
-            process_line(&adapter, "osquery-01", "osqueryd.results.log", empty_line)
+        let LineOutcome::Accepted {
+            events: empty_evs, ..
+        } = process_line(&adapter, "osquery-01", "osqueryd.results.log", empty_line)
         else {
             panic!("empty snapshot must be accepted with zero events");
         };
@@ -498,7 +534,10 @@ mod tests {
     fn normalizes_iptables_snapshot_keeping_cidr_in_data() {
         let adapter = OsqueryAdapter;
         let content = fixture("iptables-rules.jsonl");
-        let line = content.lines().find(|l| !l.trim().is_empty()).expect("line");
+        let line = content
+            .lines()
+            .find(|l| !l.trim().is_empty())
+            .expect("line");
         let LineOutcome::Accepted { events, .. } =
             process_line(&adapter, "osquery-01", "osqueryd.results.log", line)
         else {

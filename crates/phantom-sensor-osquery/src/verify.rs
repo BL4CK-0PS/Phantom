@@ -187,7 +187,11 @@ impl OsqueryQueryRunner for SystemOsqueryRunner {
                     "{} exited with {}: {}",
                     self.program,
                     output.status,
-                    if stderr.is_empty() { "no stderr" } else { &stderr }
+                    if stderr.is_empty() {
+                        "no stderr"
+                    } else {
+                        &stderr
+                    }
                 )),
                 unsupported_reason: None,
             };
@@ -262,8 +266,12 @@ impl Default for OsqueryVerifierConfig {
 
 impl OsqueryVerifierConfig {
     pub fn load(path: &Path) -> Result<Self, String> {
-        let raw = fs::read_to_string(path)
-            .map_err(|e| format!("cannot read osquery verifier config {}: {e}", path.display()))?;
+        let raw = fs::read_to_string(path).map_err(|e| {
+            format!(
+                "cannot read osquery verifier config {}: {e}",
+                path.display()
+            )
+        })?;
         let cfg: Self = serde_json::from_str(&raw)
             .map_err(|e| format!("invalid osquery verifier config {}: {e}", path.display()))?;
         if cfg.max_age_secs <= 0 || cfg.max_age_secs > 3600 {
@@ -560,7 +568,8 @@ impl<R: OsqueryQueryRunner> OsqueryVerifier<R> {
                     observed_at: Some(obs.observed_at),
                     expected: expected_json,
                     observed: json!({"process_count": 0}),
-                    reason: "processes query returned 0 rows; process visibility unavailable".into(),
+                    reason: "processes query returned 0 rows; process visibility unavailable"
+                        .into(),
                 };
             }
             let matched: Vec<&Map<String, Value>> = obs
@@ -637,10 +646,7 @@ impl<R: OsqueryQueryRunner> OsqueryVerifier<R> {
             .and_then(Value::as_str)
             .map(str::trim)
             .filter(|s| !s.is_empty());
-        let expected_rules_count = receipt
-            .get("rules")
-            .and_then(Value::as_array)
-            .map(Vec::len);
+        let expected_rules_count = receipt.get("rules").and_then(Value::as_array).map(Vec::len);
 
         let expected_json = json!({
             "asset_id": asset_id,
@@ -861,22 +867,23 @@ impl<R: OsqueryQueryRunner> ActionVerifier for OsqueryVerifier<R> {
                 )
                 .into_verification()
             }
-            ResolvedAction::IncreaseMonitoring { .. }
-            | ResolvedAction::PreserveEvidence { .. } => OsqueryVerificationOutcome {
-                status: VerificationStatus::Unsupported,
-                action: action.kind().as_str().into(),
-                action_id: Self::action_id(action, receipt),
-                query_id: FixedQueryId::Processes,
-                host: String::new(),
-                observed_at: None,
-                expected: Value::Null,
-                observed: Value::Null,
-                reason: format!(
-                    "osquery verifier does not support {}",
-                    action.kind().as_str()
-                ),
+            ResolvedAction::IncreaseMonitoring { .. } | ResolvedAction::PreserveEvidence { .. } => {
+                OsqueryVerificationOutcome {
+                    status: VerificationStatus::Unsupported,
+                    action: action.kind().as_str().into(),
+                    action_id: Self::action_id(action, receipt),
+                    query_id: FixedQueryId::Processes,
+                    host: String::new(),
+                    observed_at: None,
+                    expected: Value::Null,
+                    observed: Value::Null,
+                    reason: format!(
+                        "osquery verifier does not support {}",
+                        action.kind().as_str()
+                    ),
+                }
+                .into_verification()
             }
-            .into_verification(),
         }
     }
 }
@@ -949,11 +956,10 @@ mod tests {
         let entry = &all[name];
         let query_id: FixedQueryId =
             serde_json::from_value(entry["query_id"].clone()).expect("query_id");
-        let observed_at = DateTime::parse_from_rfc3339(
-            entry["observed_at"].as_str().expect("observed_at"),
-        )
-        .expect("timestamp")
-        .with_timezone(&Utc);
+        let observed_at =
+            DateTime::parse_from_rfc3339(entry["observed_at"].as_str().expect("observed_at"))
+                .expect("timestamp")
+                .with_timezone(&Utc);
         let rows: Vec<Map<String, Value>> =
             serde_json::from_value(entry["rows"].clone()).expect("rows");
         QueryObservation {
@@ -1006,8 +1012,7 @@ mod tests {
             Arc::new(MockRunner::new(vec![bad_obs])),
             fixed_now,
         );
-        let outcome =
-            phantom_controller::run(&action, &[&StubExecutor(receipt)], &[&bad_verifier]);
+        let outcome = phantom_controller::run(&action, &[&StubExecutor(receipt)], &[&bad_verifier]);
         assert_eq!(outcome.status, ExecutionStatus::Failed);
         assert_eq!(outcome.verification_result["detail"]["status"], "failed");
     }
@@ -1031,8 +1036,7 @@ mod tests {
                 "chain": "PHP_decoy_ssh_A",
                 "rules": ["-s 172.30.99.10 -j DROP"]
             });
-            let outcome =
-                phantom_controller::run(&action, &[&StubExecutor(receipt)], &[&verifier]);
+            let outcome = phantom_controller::run(&action, &[&StubExecutor(receipt)], &[&verifier]);
             assert_eq!(outcome.status, ExecutionStatus::Uncertain, "{case}");
             assert_eq!(
                 outcome.verification_result["detail"]["status"], "unsupported",
@@ -1055,11 +1059,8 @@ mod tests {
                 process_path: None,
             },
         );
-        let verifier = OsqueryVerifier::with_clock(
-            cfg,
-            Arc::new(MockRunner::new(vec![stale])),
-            fixed_now,
-        );
+        let verifier =
+            OsqueryVerifier::with_clock(cfg, Arc::new(MockRunner::new(vec![stale])), fixed_now);
         let action = ResolvedAction::ActivateDecoy {
             asset_id: "ast_decoy_ssh".into(),
         };
@@ -1106,7 +1107,9 @@ mod tests {
         );
         let miss_verifier = OsqueryVerifier::with_clock(
             cfg,
-            Arc::new(MockRunner::new(vec![load_verification_fixture("listening_decoy_verified")])),
+            Arc::new(MockRunner::new(vec![load_verification_fixture(
+                "listening_decoy_verified",
+            )])),
             fixed_now,
         );
         let Verification::Mismatch(detail) = miss_verifier.verify(&action, &json!({})) else {
@@ -1165,11 +1168,8 @@ mod tests {
                 process_path: None,
             },
         );
-        let verifier = OsqueryVerifier::with_clock(
-            cfg,
-            Arc::new(MockRunner::new(vec![proc_obs])),
-            fixed_now,
-        );
+        let verifier =
+            OsqueryVerifier::with_clock(cfg, Arc::new(MockRunner::new(vec![proc_obs])), fixed_now);
         let ok_action = ResolvedAction::SwitchDecoyProfile {
             asset_id: "ast_decoy_ssh".into(),
             profile: "high-interaction".into(),
