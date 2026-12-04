@@ -8,6 +8,7 @@ import {
   mapEnrichment,
   mapEvent,
   mapFirewallState,
+  mapInvestigationReport,
   mapInvestigationSummary,
   mapPcapRef,
   mapPolicy,
@@ -36,6 +37,7 @@ export const queryKeys = {
   assetRelationships: (assetId: string) => ['assetRelationships', assetId] as const,
   policies: ['policies'] as const,
   actions: ['actions'] as const,
+  reports: (investigationId?: string) => ['reports', investigationId ?? 'latest'] as const,
   audit: ['audit'] as const,
 };
 
@@ -82,7 +84,8 @@ export function useLogout() {
 export function useDashboardOverview(enabled = true) {
   return useQuery({
     queryKey: queryKeys.dashboard,
-    queryFn: async ({ signal }) => mapDashboardOverview(await apiClient.getDashboardOverview(signal)),
+    queryFn: async ({ signal }) =>
+      mapDashboardOverview(await apiClient.getDashboardOverview(signal)),
     enabled,
   });
 }
@@ -145,7 +148,8 @@ export function useInvestigations(status?: 'open' | 'closed', enabled = true) {
 export function useInvestigation(id: string | undefined, enabled = true) {
   return useQuery({
     queryKey: queryKeys.investigation(id ?? ''),
-    queryFn: async ({ signal }) => mapInvestigationSummary(await apiClient.getInvestigation(id!, signal)),
+    queryFn: async ({ signal }) =>
+      mapInvestigationSummary(await apiClient.getInvestigation(id!, signal)),
     enabled: Boolean(id) && enabled,
   });
 }
@@ -232,7 +236,8 @@ export function usePolicies(enabled = true) {
 export function useCreatePolicy() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: PolicyCreateRequestDto) => mapPolicy(await apiClient.createPolicy(body)),
+    mutationFn: async (body: PolicyCreateRequestDto) =>
+      mapPolicy(await apiClient.createPolicy(body)),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.policies });
       void queryClient.invalidateQueries({ queryKey: queryKeys.audit });
@@ -247,6 +252,15 @@ export function useActions(enabled = true) {
       const page = await apiClient.getActions({}, signal);
       return page.items.map(mapPolicyExecution);
     },
+    enabled,
+  });
+}
+
+export function useInvestigationReport(investigationId?: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.reports(investigationId),
+    queryFn: async ({ signal }) =>
+      mapInvestigationReport(await apiClient.getReports(investigationId, signal)),
     enabled,
   });
 }

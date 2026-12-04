@@ -13,6 +13,8 @@ const NON_DEFAULT_VIEWS: ReadonlySet<string> = new Set([
 
 export interface WorkspaceSelection {
   view: WorkspaceView;
+  /** Selected investigation, from `?investigation=`. */
+  investigationId?: string;
   /** Selected event, from `?event=`. */
   eventId?: string;
   /** Selected non-event graph node, from `?node=`. Event, node and edge are exclusive. */
@@ -28,6 +30,7 @@ function readSelection(): WorkspaceSelection {
     rawView && NON_DEFAULT_VIEWS.has(rawView) ? (rawView as WorkspaceView) : 'investigation';
   return {
     view,
+    investigationId: params.get('investigation') ?? undefined,
     eventId: params.get('event') ?? undefined,
     nodeId: params.get('node') ?? undefined,
     edgeId: params.get('edge') ?? undefined,
@@ -38,6 +41,8 @@ function writeSelection(selection: WorkspaceSelection): void {
   const params = new URLSearchParams(window.location.search);
   if (selection.view !== 'investigation') params.set('view', selection.view);
   else params.delete('view');
+  if (selection.investigationId) params.set('investigation', selection.investigationId);
+  else params.delete('investigation');
   if (selection.eventId) params.set('event', selection.eventId);
   else params.delete('event');
   if (selection.nodeId) params.set('node', selection.nodeId);
@@ -63,6 +68,7 @@ function writeSelection(selection: WorkspaceSelection): void {
 export function useWorkspaceSelection(): {
   selection: WorkspaceSelection;
   showView: (view: WorkspaceView) => void;
+  selectInvestigation: (investigationId: string) => void;
   selectEvent: (eventId: string) => void;
   selectNode: (nodeId: string) => void;
   selectEdge: (edgeId: string) => void;
@@ -76,40 +82,79 @@ export function useWorkspaceSelection(): {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const showView = useCallback(
-    (view: WorkspaceView) => {
-      const next: WorkspaceSelection = { ...selection, view };
-      writeSelection(next);
-      setSelection(next);
-    },
-    [selection],
-  );
-
-  const selectEvent = useCallback((eventId: string) => {
-    const next: WorkspaceSelection = { view: 'investigation', eventId };
-    writeSelection(next);
-    setSelection(next);
-  }, []);
-
-  const selectNode = useCallback((nodeId: string) => {
-    const next: WorkspaceSelection = { view: 'investigation', nodeId };
-    writeSelection(next);
-    setSelection(next);
-  }, []);
-
-  const selectEdge = useCallback((edgeId: string) => {
-    const next: WorkspaceSelection = { view: 'investigation', edgeId };
-    writeSelection(next);
-    setSelection(next);
-  }, []);
-
-  const clearSelection = useCallback(() => {
+  const showView = useCallback((view: WorkspaceView) => {
     setSelection((previous) => {
-      const next: WorkspaceSelection = { view: previous.view };
+      const next: WorkspaceSelection = { ...previous, view };
       writeSelection(next);
       return next;
     });
   }, []);
 
-  return { selection, showView, selectEvent, selectNode, selectEdge, clearSelection };
+  const selectInvestigation = useCallback((investigationId: string) => {
+    setSelection((previous) => {
+      const next: WorkspaceSelection = {
+        view: previous.view,
+        investigationId,
+      };
+      writeSelection(next);
+      return next;
+    });
+  }, []);
+
+  const selectEvent = useCallback((eventId: string) => {
+    setSelection((previous) => {
+      const next: WorkspaceSelection = {
+        view: 'investigation',
+        investigationId: previous.investigationId,
+        eventId,
+      };
+      writeSelection(next);
+      return next;
+    });
+  }, []);
+
+  const selectNode = useCallback((nodeId: string) => {
+    setSelection((previous) => {
+      const next: WorkspaceSelection = {
+        view: 'investigation',
+        investigationId: previous.investigationId,
+        nodeId,
+      };
+      writeSelection(next);
+      return next;
+    });
+  }, []);
+
+  const selectEdge = useCallback((edgeId: string) => {
+    setSelection((previous) => {
+      const next: WorkspaceSelection = {
+        view: 'investigation',
+        investigationId: previous.investigationId,
+        edgeId,
+      };
+      writeSelection(next);
+      return next;
+    });
+  }, []);
+
+  const clearSelection = useCallback(() => {
+    setSelection((previous) => {
+      const next: WorkspaceSelection = {
+        view: previous.view,
+        investigationId: previous.investigationId,
+      };
+      writeSelection(next);
+      return next;
+    });
+  }, []);
+
+  return {
+    selection,
+    showView,
+    selectInvestigation,
+    selectEvent,
+    selectNode,
+    selectEdge,
+    clearSelection,
+  };
 }

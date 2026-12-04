@@ -351,3 +351,32 @@ export interface NotificationDto {
   ref: Record<string, unknown>;
   at: string;
 }
+
+export interface ReportEpistemicCountsDto {
+  observed: number;
+  inferred: number;
+  predicted: number;
+}
+
+export interface ReportSummaryClaimDto {
+  id: string;
+  evidence_type: EvidenceType;
+  claim: string;
+  supporting_event_ids: string[];
+  note?: string | null;
+}
+
+export interface InvestigationReportDto {
+  schema_version: string;
+  generated_at: string;
+  investigation: InvestigationSummaryDto;
+  epistemic_counts: ReportEpistemicCountsDto;
+  summary_claims: ReportSummaryClaimDto[];
+  events: CanonicalEventDto[];
+  graph: InvestigationGraphDto;
+  risk: RiskAssessmentDto | null;
+  enrichments: EnrichmentDto[];
+  executions: PolicyExecutionDto[];
+  sensors: SensorSummaryDto[];
+  quarantined_last_24h: number;
+}

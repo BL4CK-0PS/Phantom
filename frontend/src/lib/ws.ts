@@ -67,6 +67,7 @@ export function invalidateQueriesForNotification(
     case 'evidence.linked':
     case 'risk.updated':
       void queryClient.invalidateQueries({ queryKey: ['investigations'] });
+      void queryClient.invalidateQueries({ queryKey: ['reports'] });
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
       if (invId) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.investigation(invId) });
@@ -74,6 +75,7 @@ export function invalidateQueriesForNotification(
       break;
     case 'sensor.health_changed':
       void queryClient.invalidateQueries({ queryKey: queryKeys.sensors });
+      void queryClient.invalidateQueries({ queryKey: ['reports'] });
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
       if (sensorId) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.sensorHealth(sensorId) });
@@ -85,6 +87,7 @@ export function invalidateQueriesForNotification(
       void queryClient.invalidateQueries({ queryKey: queryKeys.actions });
       void queryClient.invalidateQueries({ queryKey: queryKeys.audit });
       void queryClient.invalidateQueries({ queryKey: queryKeys.environment });
+      void queryClient.invalidateQueries({ queryKey: ['reports'] });
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
       void queryClient.invalidateQueries({ queryKey: ['investigations'] });
       break;
@@ -124,8 +127,7 @@ export class PhantomNotificationSocket {
     this.options.onStateChange?.(this.attempt > 0 ? 'reconnecting' : 'connecting');
 
     const factory: WebSocketFactory =
-      this.options.createSocket ??
-      ((url) => new WebSocket(url) as unknown as WebSocketLike);
+      this.options.createSocket ?? ((url) => new WebSocket(url) as unknown as WebSocketLike);
     const url = buildWsUrl(this.options.baseOrigin, this.lastSeq);
     const ws = factory(url);
     this.socket = ws;

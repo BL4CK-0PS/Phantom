@@ -2,6 +2,8 @@ import type {
   Enrichment,
   Investigation,
   InvestigationGraph,
+  InvestigationSummaryItem,
+  PcapRef,
   PhantomEvent,
   RiskAssessment,
   SensorHealth,
@@ -22,6 +24,9 @@ export type WorkspaceStatus = 'ready' | 'loading' | 'empty';
 export interface InvestigationWorkspaceProps {
   status: WorkspaceStatus;
   investigation?: Investigation | null;
+  /** Optional list of investigations for live case switching. */
+  investigations?: InvestigationSummaryItem[];
+  onSelectInvestigation?: (investigationId: string) => void;
   /** Timeline order as supplied by `GET /investigations/{id}/evidence`. */
   events: PhantomEvent[];
   graph: InvestigationGraph;
@@ -30,6 +35,10 @@ export interface InvestigationWorkspaceProps {
   risk?: RiskAssessment | null;
   /** Enrichment for the selected event, if fetched. Context only. */
   enrichment?: Enrichment | null;
+  /** Arkime PCAP reference for the selected event (`GET /events/{id}/pcap`). */
+  pcapRef?: PcapRef | null;
+  pcapLoading?: boolean;
+  arkimeBaseUrl?: string;
   selectedEventId?: string;
   selectedNodeId?: string;
   selectedEdgeId?: string;
@@ -52,11 +61,16 @@ const EMPTY_GRAPH: InvestigationGraph = { nodes: [], edges: [] };
 export function InvestigationWorkspace({
   status,
   investigation,
+  investigations,
+  onSelectInvestigation,
   events,
   graph,
   sensors,
   risk,
   enrichment,
+  pcapRef,
+  pcapLoading,
+  arkimeBaseUrl,
   selectedEventId,
   selectedNodeId,
   selectedEdgeId,
@@ -94,6 +108,23 @@ export function InvestigationWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {investigations && investigations.length > 1 && onSelectInvestigation ? (
+            <label className="text-text-muted flex items-center gap-1.5 text-xs">
+              <span>Case</span>
+              <select
+                aria-label="Select active investigation"
+                className="border-border-subtle bg-surface-raised text-text rounded border px-2 py-0.5 text-xs"
+                value={investigation?.id ?? ''}
+                onChange={(e) => onSelectInvestigation(e.target.value)}
+              >
+                {investigations.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.title} ({item.status})
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           {investigation ? (
             <span className="border-border-subtle rounded border px-2 py-0.5 text-xs">
               <span className="text-text-muted">Status: </span>
@@ -225,6 +256,9 @@ export function InvestigationWorkspace({
                 events={events}
                 graph={graph}
                 enrichment={enrichment}
+                pcapRef={pcapRef}
+                pcapLoading={pcapLoading}
+                arkimeBaseUrl={arkimeBaseUrl}
                 selectedEventId={selectedEventId}
                 selectedNodeId={selectedNodeId}
                 selectedEdgeId={selectedEdgeId}

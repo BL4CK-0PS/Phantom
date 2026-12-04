@@ -30,6 +30,7 @@ import type {
   EnrichmentDto,
   FirewallStateDto,
   InvestigationGraphDto,
+  InvestigationReportDto,
   InvestigationSummaryDto,
   MeDto,
   PcapRefDto,
@@ -356,9 +357,55 @@ export function mapAuditRecord(dto: AuditRecordDto): AuditRecordItem {
   };
 }
 
+export interface MappedInvestigationReport {
+  schemaVersion: string;
+  generatedAt: string;
+  investigation: Investigation;
+  epistemicCounts: {
+    observed: number;
+    inferred: number;
+    predicted: number;
+  };
+  summaryItems: ReportSummaryItem[];
+  attackContext: AttackContextItem[];
+  graph: InvestigationGraph;
+  events: PhantomEvent[];
+  risk: RiskAssessment | null;
+  enrichments: Enrichment[];
+  executions: PolicyExecutionItem[];
+  sensors: SensorHealth[];
+  quarantinedCount: number;
+}
+
+export function mapInvestigationReport(dto: InvestigationReportDto): MappedInvestigationReport {
+  const events = dto.events.map(mapEvent);
+  const sensors = dto.sensors.map(mapSensor);
+  return {
+    schemaVersion: dto.schema_version,
+    generatedAt: dto.generated_at,
+    investigation: mapInvestigation(dto.investigation),
+    epistemicCounts: dto.epistemic_counts,
+    summaryItems: dto.summary_claims.map((claim) => ({
+      id: claim.id,
+      evidenceKind: claim.evidence_type,
+      claim: claim.claim,
+      supportingEventIds: claim.supporting_event_ids,
+      note: claim.note ?? undefined,
+    })),
+    attackContext: buildAttackContextItems(events),
+    graph: mapGraph(dto.graph, events, sensors),
+    events,
+    risk: dto.risk ? mapRiskAssessment(dto.risk) : null,
+    enrichments: dto.enrichments.map(mapEnrichment),
+    executions: dto.executions.map(mapPolicyExecution),
+    sensors,
+    quarantinedCount: dto.quarantined_last_24h,
+  };
+}
+
 /**
  * Derives grounded report summary claims directly from investigation events
- * when `GET /api/v1/reports` returns 501 `not_implemented`. Never promotes
+ * when synthesizing client-side from separate queries. Never promotes
  * predicted or inferred records to observed status.
  */
 export function buildReportSummaryItems(events: PhantomEvent[]): ReportSummaryItem[] {

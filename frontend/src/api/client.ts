@@ -9,6 +9,7 @@ import type {
   ErrorBodyDto,
   FirewallStateDto,
   InvestigationGraphDto,
+  InvestigationReportDto,
   InvestigationSummaryDto,
   LoginRequestDto,
   MeDto,
@@ -173,25 +174,21 @@ export const apiClient = {
     );
   },
 
-  getEvents(params: EventSearchParams = {}, signal?: AbortSignal): Promise<PageDto<CanonicalEventDto>> {
-    return apiFetch<PageDto<CanonicalEventDto>>(
-      `/events${buildQuery({ ...params })}`,
-      { signal },
-    );
+  getEvents(
+    params: EventSearchParams = {},
+    signal?: AbortSignal,
+  ): Promise<PageDto<CanonicalEventDto>> {
+    return apiFetch<PageDto<CanonicalEventDto>>(`/events${buildQuery({ ...params })}`, { signal });
   },
 
   getEvent(eventId: string, signal?: AbortSignal): Promise<CanonicalEventDto> {
     return apiFetch<CanonicalEventDto>(`/events/${encodeURIComponent(eventId)}`, { signal });
   },
 
-  getEventEnrichments(
-    eventId: string,
-    signal?: AbortSignal,
-  ): Promise<PageDto<EnrichmentDto>> {
-    return apiFetch<PageDto<EnrichmentDto>>(
-      `/events/${encodeURIComponent(eventId)}/enrichments`,
-      { signal },
-    );
+  getEventEnrichments(eventId: string, signal?: AbortSignal): Promise<PageDto<EnrichmentDto>> {
+    return apiFetch<PageDto<EnrichmentDto>>(`/events/${encodeURIComponent(eventId)}/enrichments`, {
+      signal,
+    });
   },
 
   async getEventPcap(eventId: string, signal?: AbortSignal): Promise<PcapRefDto | null> {
@@ -243,10 +240,7 @@ export const apiClient = {
     });
   },
 
-  getInvestigationEvidence(
-    id: string,
-    signal?: AbortSignal,
-  ): Promise<PageDto<CanonicalEventDto>> {
+  getInvestigationEvidence(id: string, signal?: AbortSignal): Promise<PageDto<CanonicalEventDto>> {
     return apiFetch<PageDto<CanonicalEventDto>>(
       `/investigations/${encodeURIComponent(id)}/evidence`,
       { signal },
@@ -254,21 +248,16 @@ export const apiClient = {
   },
 
   getInvestigationGraph(id: string, signal?: AbortSignal): Promise<InvestigationGraphDto> {
-    return apiFetch<InvestigationGraphDto>(
-      `/investigations/${encodeURIComponent(id)}/graph`,
-      { signal },
-    );
+    return apiFetch<InvestigationGraphDto>(`/investigations/${encodeURIComponent(id)}/graph`, {
+      signal,
+    });
   },
 
-  async getInvestigationRisk(
-    id: string,
-    signal?: AbortSignal,
-  ): Promise<RiskAssessmentDto | null> {
+  async getInvestigationRisk(id: string, signal?: AbortSignal): Promise<RiskAssessmentDto | null> {
     try {
-      return await apiFetch<RiskAssessmentDto>(
-        `/investigations/${encodeURIComponent(id)}/risk`,
-        { signal },
-      );
+      return await apiFetch<RiskAssessmentDto>(`/investigations/${encodeURIComponent(id)}/risk`, {
+        signal,
+      });
     } catch (error) {
       if (error instanceof ApiClientError && error.status === 404) {
         return null;
@@ -305,6 +294,13 @@ export const apiClient = {
 
   getFirewall(signal?: AbortSignal): Promise<PageDto<FirewallStateDto>> {
     return apiFetch<PageDto<FirewallStateDto>>('/environment/firewall', { signal });
+  },
+
+  getReports(investigationId?: string, signal?: AbortSignal): Promise<InvestigationReportDto> {
+    return apiFetch<InvestigationReportDto>(
+      `/reports${buildQuery({ investigation_id: investigationId })}`,
+      { signal },
+    );
   },
 
   getAudit(params: PageParams = {}, signal?: AbortSignal): Promise<PageDto<AuditRecordDto>> {

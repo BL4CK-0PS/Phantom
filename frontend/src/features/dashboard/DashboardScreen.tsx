@@ -37,6 +37,7 @@ export interface DashboardScreenProps {
   /** True when showing local synthetic preview fixtures instead of live API data. */
   isSyntheticPreview?: boolean;
   onOpenInvestigation: (eventId?: string) => void;
+  onSelectInvestigation?: (investigationId: string, view?: 'investigation' | 'reports') => void;
   onNavigate?: (view: 'environment' | 'controller' | 'reports') => void;
 }
 
@@ -97,6 +98,7 @@ export function DashboardScreen({
   recentExecutions,
   isSyntheticPreview = false,
   onOpenInvestigation,
+  onSelectInvestigation,
   onNavigate,
 }: DashboardScreenProps) {
   const [sensorFilter, setSensorFilter] = useState<SensorFilter>('all');
@@ -605,15 +607,27 @@ export function DashboardScreen({
                           <button
                             type="button"
                             className="border-border-subtle hover:border-border rounded border px-2.5 py-1 text-xs font-medium"
-                            onClick={() => onOpenInvestigation()}
+                            onClick={() => {
+                              if (onSelectInvestigation) {
+                                onSelectInvestigation(inv.id, 'investigation');
+                              } else {
+                                onOpenInvestigation();
+                              }
+                            }}
                           >
                             {inv.status === 'open' ? 'Open workspace' : 'Inspect case'}
                           </button>
-                          {onNavigate ? (
+                          {onNavigate || onSelectInvestigation ? (
                             <button
                               type="button"
                               className="border-border-subtle hover:border-border text-text-muted hover:text-text rounded border px-2 py-1 text-xs"
-                              onClick={() => onNavigate('reports')}
+                              onClick={() => {
+                                if (onSelectInvestigation) {
+                                  onSelectInvestigation(inv.id, 'reports');
+                                } else {
+                                  onNavigate?.('reports');
+                                }
+                              }}
                             >
                               Report
                             </button>

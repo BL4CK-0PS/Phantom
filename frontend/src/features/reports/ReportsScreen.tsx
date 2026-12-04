@@ -9,6 +9,7 @@ import type {
   ScreenStatus,
   SensorHealth,
 } from '../../lib/types';
+import { formatReportMarkdown, triggerFileDownload } from '../../lib/reportExport';
 import {
   SENSOR_LABELS,
   SENSOR_STATUS_LABELS,
@@ -48,23 +49,14 @@ export interface ReportsScreenProps {
   executions?: PolicyExecutionItem[];
   quarantinedCount: number;
   isSyntheticPreview?: boolean;
+  /** Origin of the report payload: live/mock `/api/v1/reports` vs local fixture synthesis. */
+  reportSource?: 'api' | 'preview';
   onSelectEvent?: (eventId: string) => void;
   onNavigate?: (view: 'investigation' | 'controller' | 'dashboard') => void;
 }
 
 function graphNodeLabel(graph: InvestigationGraph, id: string): string {
   return graph.nodes.find((node) => node.id === id)?.label ?? id;
-}
-
-function downloadJsonReport(payload: unknown, filename: string): void {
-  if (typeof window === 'undefined' || typeof URL.createObjectURL !== 'function') return;
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
 }
 
 /**
@@ -89,6 +81,7 @@ export function ReportsScreen({
   executions = [],
   quarantinedCount,
   isSyntheticPreview = false,
+  reportSource = isSyntheticPreview ? 'preview' : 'api',
   onSelectEvent,
   onNavigate,
 }: ReportsScreenProps) {
@@ -123,31 +116,54 @@ export function ReportsScreen({
   });
 
   const handleExportJson = () => {
-    downloadJsonReport(
-      {
-        report_origin: 'client_side_synthesis',
-        server_export_status: 'GET /api/v1/reports returns 501 not_implemented',
-        synthetic_preview: isSyntheticPreview,
-        investigation,
-        epistemic_counts: epistemicCounts,
-        risk_assessment: risk,
-        summary_claims: summaryItems,
-        events: events.map((event) => ({
-          id: event.id,
-          timestamp: event.timestamp,
-          source_time_raw: event.sourceTimeRaw,
-          sensor: event.source,
-          event_type: event.eventType,
-          evidence_type: event.evidenceType,
-          provenance: event.provenance,
-          quality: event.quality ?? null,
-        })),
-        graph_edges: graph.edges,
-        controller_executions: executions,
-        sensors,
-        quarantined_inputs: quarantinedCount,
-      },
+    triggerFileDownload(
       `phantom-report-${investigation.id}.json`,
+      JSON.stringify(
+        {
+          report_origin: reportSource === 'api' ? 'phantom_api_reports' : 'synthetic_preview',
+          synthetic_preview: isSyntheticPreview,
+          investigation,
+          epistemic_counts: epistemicCounts,
+          risk_assessment: risk,
+          summary_claims: summaryItems,
+          events: events.map((event) => ({
+            id: event.id,
+            timestamp: event.timestamp,
+            source_time_raw: event.sourceTimeRaw,
+            sensor: event.source,
+            event_type: event.eventType,
+            evidence_type: event.evidenceType,
+            provenance: event.provenance,
+            quality: event.quality ?? null,
+          })),
+          graph_edges: graph.edges,
+          controller_executions: executions,
+          sensors,
+          quarantined_inputs: quarantinedCount,
+        },
+        null,
+        2,
+      ),
+      'application/json',
+    );
+  };
+
+  const handleExportMarkdown = () => {
+    const markdown = formatReportMarkdown({
+      investigation,
+      summaryItems,
+      attackContext,
+      graph,
+      events,
+      sensors,
+      risk,
+      enrichment,
+      quarantinedCount,
+    });
+    triggerFileDownload(
+      `phantom-report-${investigation.id}.md`,
+      markdown,
+      'text/markdown;charset=utf-8',
     );
   };
 
@@ -163,8 +179,10 @@ export function ReportsScreen({
             Case <span className="font-mono">{investigation.id}</span> · status{' '}
             <span className="font-medium uppercase">{investigation.status}</span> · opened{' '}
             {formatDateTime(investigation.createdAt)} · updated{' '}
-            {formatDateTime(investigation.updatedAt)} (synthesized client-side; server-side
-            /api/v1/reports endpoint returns 501 not_implemented).
+            {formatDateTime(investigation.updatedAt)} ·{' '}
+            {reportSource === 'api'
+              ? 'Grounded report from /api/v1/reports'
+              : 'Synthetic preview fixture report'}
           </p>
         </div>
 
@@ -178,6 +196,13 @@ export function ReportsScreen({
               Open workspace
             </button>
           ) : null}
+          <button
+            type="button"
+            className="border-border-subtle hover:border-border rounded border px-2.5 py-1 text-xs"
+            onClick={handleExportMarkdown}
+          >
+            Export Markdown
+          </button>
           <button
             type="button"
             className="border-border-subtle hover:border-border rounded border px-2.5 py-1 text-xs"

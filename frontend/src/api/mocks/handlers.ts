@@ -235,7 +235,9 @@ export function createHandlers(state: MockServerState = createMockState()) {
         );
       }
       const created: PolicyDto = {
-        id: body.id ?? `pol_01JF000000000000000000${String(state.policies.length + 1).padStart(4, '0')}`,
+        id:
+          body.id ??
+          `pol_01JF000000000000000000${String(state.policies.length + 1).padStart(4, '0')}`,
         version: body.id ? 2 : 1,
         name: body.name,
         condition: body.condition,
@@ -277,10 +279,61 @@ export function createHandlers(state: MockServerState = createMockState()) {
       return HttpResponse.json({ items: mockEnvironmentState.firewall, next_cursor: null });
     }),
 
-    http.get('/api/v1/reports', () => {
+    http.get('/api/v1/reports', ({ request }) => {
       const unauth = requireAuth();
       if (unauth) return unauth;
-      return errorJson(501, 'not_implemented', 'reports are not implemented yet');
+      const url = new URL(request.url);
+      const requestedId = url.searchParams.get('investigation_id');
+      if (requestedId && requestedId !== MOCK_INVESTIGATION_ID) {
+        return errorJson(404, 'not_found', 'investigation not found');
+      }
+      const observedIds = mockEvents.filter((e) => e.evidence_type === 'observed').map((e) => e.id);
+      const inferredEvents = mockEvents.filter((e) => e.evidence_type === 'inferred');
+      const predictedEvents = mockEvents.filter((e) => e.evidence_type === 'predicted');
+      const seenEnrichments = Object.values(mockEnrichmentsByEvent).flat();
+      return HttpResponse.json({
+        schema_version: '1.0',
+        generated_at: new Date().toISOString(),
+        investigation: mockInvestigationSummary,
+        epistemic_counts: {
+          observed: observedIds.length,
+          inferred: inferredEvents.length,
+          predicted: predictedEvents.length,
+        },
+        summary_claims: [
+          ...(observedIds.length > 0
+            ? [
+                {
+                  id: 'rep-observed',
+                  evidence_type: 'observed',
+                  claim: `${observedIds.length} observed event(s) recorded across sensor telemetry.`,
+                  supporting_event_ids: observedIds,
+                },
+              ]
+            : []),
+          ...inferredEvents.map((e) => ({
+            id: `rep-inferred-${e.id}`,
+            evidence_type: 'inferred',
+            claim: e.rule?.name ?? e.event_type,
+            supporting_event_ids: [e.id],
+            note: 'Rule-based inference derived from underlying observations.',
+          })),
+          ...predictedEvents.map((e) => ({
+            id: `rep-predicted-${e.id}`,
+            evidence_type: 'predicted',
+            claim: `Model predicted possible tactic: ${typeof e.data.tactic === 'string' ? e.data.tactic : 'follow-on behaviour'}.`,
+            supporting_event_ids: [e.id],
+            note: 'Model output only — not an observed fact.',
+          })),
+        ],
+        events: mockEvents,
+        graph: mockInvestigationGraph,
+        risk: mockRiskAssessment,
+        enrichments: seenEnrichments,
+        executions: mockExecutions.filter((ex) => ex.investigation_id === MOCK_INVESTIGATION_ID),
+        sensors: mockSensors,
+        quarantined_last_24h: mockDashboardOverview.quarantined_last_24h,
+      });
     }),
 
     http.get('/api/v1/audit', () => {
