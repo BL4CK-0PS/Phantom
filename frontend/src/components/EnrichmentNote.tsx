@@ -17,14 +17,19 @@ export function EnrichmentNote({ provider, mispEventIds, tags, lookedUpAt }: Enr
   return (
     <aside
       aria-labelledby="enrichment-heading"
-      className="rounded-md border border-dashed border-context/60 bg-surface-inset px-3 py-2"
+      className="border-context/60 bg-surface-inset rounded-md border border-dashed px-3 py-2"
       data-testid="enrichment-note"
     >
-      <h3 id="enrichment-heading" className="text-[0.6875rem] font-semibold tracking-wide text-context uppercase">
+      <h3
+        id="enrichment-heading"
+        className="text-context text-[0.6875rem] font-semibold tracking-wide uppercase"
+      >
         Context · {provider} enrichment
       </h3>
-      <p className="mt-1 text-xs text-text-muted">
-        {matched ? 'Matched known intelligence. Context only; it does not change the evidence.' : 'No matching intelligence was found.'}
+      <p className="text-text-muted mt-1 text-xs">
+        {matched
+          ? 'Matched known intelligence. Context only; it does not change the evidence.'
+          : 'No matching intelligence was found.'}
       </p>
       {matched ? (
         <p className="mt-1 text-xs">
@@ -37,14 +42,16 @@ export function EnrichmentNote({ provider, mispEventIds, tags, lookedUpAt }: Enr
           {tags.map((tag) => (
             <li
               key={tag}
-              className="rounded border border-border-subtle px-1.5 py-0.5 text-[0.6875rem] text-text-muted"
+              className="border-border-subtle text-text-muted rounded border px-1.5 py-0.5 text-[0.6875rem]"
             >
               {tag}
             </li>
           ))}
         </ul>
       ) : null}
-      <p className="mt-1.5 text-[0.6875rem] text-text-muted">Looked up {formatDateTime(lookedUpAt)}</p>
+      <p className="text-text-muted mt-1.5 text-[0.6875rem]">
+        Looked up {formatDateTime(lookedUpAt)}
+      </p>
     </aside>
   );
 }

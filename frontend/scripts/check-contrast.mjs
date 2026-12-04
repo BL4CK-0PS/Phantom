@@ -96,10 +96,25 @@ for (const [theme, vars] of [
 
   for (const [token, amount] of badgeGroups) {
     add(theme, `${token} on surface-raised`, vars[token], vars['surface-raised'], TEXT);
-    add(theme, `${token} on its 12% tint`, vars[token], tint(vars[token], vars['surface-raised'], amount), TEXT);
+    add(
+      theme,
+      `${token} on its 12% tint`,
+      vars[token],
+      tint(vars[token], vars['surface-raised'], amount),
+      TEXT,
+    );
   }
 
-  for (const token of ['confidence', 'sensor-ok', 'sensor-degraded', 'sensor-down', 'action-success', 'action-failed', 'action-uncertain', 'action-rejected']) {
+  for (const token of [
+    'confidence',
+    'sensor-ok',
+    'sensor-degraded',
+    'sensor-down',
+    'action-success',
+    'action-failed',
+    'action-uncertain',
+    'action-rejected',
+  ]) {
     add(theme, `${token} on surface-raised`, vars[token], vars['surface-raised'], TEXT);
   }
 }

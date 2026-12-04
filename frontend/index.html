@@ -15,11 +15,12 @@
         var theme = 'light';
         try {
           var stored = window.localStorage.getItem('phantom-theme');
-          theme = stored === 'dark' || stored === 'light'
-            ? stored
-            : window.matchMedia('(prefers-color-scheme: dark)').matches
-              ? 'dark'
-              : 'light';
+          theme =
+            stored === 'dark' || stored === 'light'
+              ? stored
+              : window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
         } catch (error) {
           // Storage can be unavailable (private mode); fall back to light.
         }

@@ -64,7 +64,7 @@ export function InvestigationWorkspace({
     <div className="flex h-full min-h-0 flex-col gap-3">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[0.6875rem] font-semibold tracking-wide text-text-muted uppercase">
+          <p className="text-text-muted text-[0.6875rem] font-semibold tracking-wide uppercase">
             Investigation workspace
           </p>
           <h1 className="text-xl font-semibold tracking-tight">
@@ -73,13 +73,13 @@ export function InvestigationWorkspace({
               : (investigation?.title ?? 'No investigation selected')}
           </h1>
           {loading ? (
-            <p className="mt-0.5 text-xs text-text-muted">Waiting for investigation data.</p>
+            <p className="text-text-muted mt-0.5 text-xs">Waiting for investigation data.</p>
           ) : investigation ? (
-            <p className="mt-0.5 text-xs text-text-muted">
+            <p className="text-text-muted mt-0.5 text-xs">
               {investigation.id} · updated {formatDateTime(investigation.updatedAt)}
             </p>
           ) : (
-            <p className="mt-0.5 text-xs text-text-muted">
+            <p className="text-text-muted mt-0.5 text-xs">
               Open an investigation to see its timeline, evidence graph and provenance.
             </p>
           )}
@@ -87,7 +87,7 @@ export function InvestigationWorkspace({
 
         <div className="flex flex-wrap items-center gap-2">
           {investigation ? (
-            <span className="rounded border border-border-subtle px-2 py-0.5 text-xs">
+            <span className="border-border-subtle rounded border px-2 py-0.5 text-xs">
               <span className="text-text-muted">Status: </span>
               {investigation.status === 'open' ? 'Open' : 'Closed'}
             </span>
@@ -96,8 +96,9 @@ export function InvestigationWorkspace({
             <ul className="flex flex-wrap gap-2" aria-label="Sensor health">
               {sensors.map((sensor) => (
                 <li key={sensor.sensorId} className="flex items-center gap-1.5">
-                  <span className="text-[0.6875rem] text-text-muted">
-                    {SENSOR_LABELS[sensor.sensor]} <span className="font-mono">{sensor.sensorId}</span>
+                  <span className="text-text-muted text-[0.6875rem]">
+                    {SENSOR_LABELS[sensor.sensor]}{' '}
+                    <span className="font-mono">{sensor.sensorId}</span>
                   </span>
                   <SensorHealthChip status={sensor.status} lastSeen={sensor.lastSeen} />
                 </li>
@@ -114,7 +115,7 @@ export function InvestigationWorkspace({
           scroll
           className="max-h-[26rem] lg:max-h-none"
           action={
-            <span className="text-[0.6875rem] text-text-muted">
+            <span className="text-text-muted text-[0.6875rem]">
               {loading ? 'Loading' : `${events.length} event${events.length === 1 ? '' : 's'}`}
             </span>
           }
@@ -123,7 +124,8 @@ export function InvestigationWorkspace({
             <LoadingState label="Loading investigation timeline" />
           ) : status === 'empty' ? (
             <EmptyState title="Empty investigation">
-              This investigation has no events yet. Evidence appears here once a sensor event is associated.
+              This investigation has no events yet. Evidence appears here once a sensor event is
+              associated.
             </EmptyState>
           ) : (
             <EventTimeline
@@ -138,7 +140,11 @@ export function InvestigationWorkspace({
           title="Evidence graph"
           headingId="graph-heading"
           className="h-[26rem] lg:h-auto"
-          action={<span className="text-[0.6875rem] text-text-muted">Shapes and labels identify nodes</span>}
+          action={
+            <span className="text-text-muted text-[0.6875rem]">
+              Shapes and labels identify nodes
+            </span>
+          }
         >
           {loading ? (
             <LoadingState label="Loading evidence graph" />
@@ -163,19 +169,24 @@ export function InvestigationWorkspace({
               <LoadingState label="Loading risk and confidence" />
             ) : (
               <>
-                <p className="mb-3 text-[0.6875rem] text-text-muted">
+                <p className="text-text-muted mb-3 text-[0.6875rem]">
                   Two separate measurements: risk is the significance of the supported behaviour;
                   confidence is the strength and completeness of the evidence behind it.
                 </p>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
                   <RiskPanel
                     score={risk?.score ?? null}
                     level={risk?.level ?? null}
                     rules={risk?.rules ?? []}
                     assessedAt={risk?.assessedAt}
+                    rulesVersion={risk?.rulesVersion}
                     onSelectEvidence={onSelectEvent}
                   />
-                  <ConfidenceIndicator value={risk?.confidence ?? null} />
+                  <ConfidenceIndicator
+                    value={risk?.confidence ?? null}
+                    tier={risk?.confidenceTier ?? null}
+                    factors={risk?.confidenceFactors}
+                  />
                 </div>
               </>
             )}
@@ -185,7 +196,7 @@ export function InvestigationWorkspace({
             title="Evidence details"
             headingId="details-heading"
             scroll
-            className="min-h-[18rem] max-h-[32rem] flex-1 lg:max-h-none"
+            className="max-h-[32rem] min-h-[18rem] flex-1 lg:max-h-none"
           >
             {loading ? (
               <LoadingState label="Loading evidence details" />
@@ -197,6 +208,7 @@ export function InvestigationWorkspace({
                 selectedEventId={selectedEventId}
                 selectedEdgeId={selectedEdgeId}
                 onSelectEvent={onSelectEvent}
+                onSelectEdge={onSelectEdge}
               />
             )}
           </Panel>

@@ -25,8 +25,8 @@ function IdentityGlyph() {
 
 /**
  * Graph node. Shape and text always identify the node kind; evidence colour is
- * only reinforcement. Event nodes are buttons, so they are reachable by
- * keyboard and activate with Enter or Space.
+ * only reinforcement. React Flow's focusable node wrapper handles keyboard focus
+ * and Enter/Space activation so there are no nested interactive elements.
  */
 export function EvidenceNode({ data }: NodeProps<PhantomFlowNode>) {
   const { node, selected } = data;
@@ -41,32 +41,6 @@ export function EvidenceNode({ data }: NodeProps<PhantomFlowNode>) {
     .filter(Boolean)
     .join(' ');
 
-  const body = (
-    <>
-      <span className={glyphClass}>
-        {node.kind === 'identity' ? <IdentityGlyph /> : null}
-      </span>
-      <span className="min-w-0">
-        <span className="block text-[0.6875rem] tracking-wide text-text-muted uppercase">
-          {NODE_KIND_LABELS[node.kind]}
-        </span>
-        <span className="block truncate text-xs font-medium text-text" title={node.label}>
-          {node.label}
-        </span>
-        {isEvent && node.evidenceType ? (
-          <span className="mt-0.5 block">
-            <EvidenceBadge kind={node.evidenceType} />
-          </span>
-        ) : null}
-        {!isEvent && node.status ? (
-          <span className="block text-[0.6875rem] text-text-muted">
-            {SENSOR_STATUS_LABELS[node.status]}
-          </span>
-        ) : null}
-      </span>
-    </>
-  );
-
   return (
     <div
       className={[
@@ -76,21 +50,39 @@ export function EvidenceNode({ data }: NodeProps<PhantomFlowNode>) {
       ]
         .filter(Boolean)
         .join(' ')}
+      data-node-kind={node.kind}
     >
-      <Handle type="target" position={Position.Left} className="!bg-border !border-surface-raised" />
-      {isEvent ? (
-        <button
-          type="button"
-          className="flex w-full cursor-pointer items-center gap-2 rounded text-left focus-visible:outline-2 focus-visible:outline-focus"
-          aria-pressed={selected}
-          aria-label={`Select graph event: ${node.label}. Evidence type ${node.evidenceType ?? 'unknown'}.`}
-        >
-          {body}
-        </button>
-      ) : (
-        <div className="flex w-full items-center gap-2">{body}</div>
-      )}
-      <Handle type="source" position={Position.Right} className="!bg-border !border-surface-raised" />
+      <Handle
+        type="target"
+        position={Position.Left}
+        className="!bg-border !border-surface-raised"
+      />
+      <div className="flex w-full items-center gap-2">
+        <span className={glyphClass}>{node.kind === 'identity' ? <IdentityGlyph /> : null}</span>
+        <span className="min-w-0">
+          <span className="text-text-muted block text-[0.6875rem] tracking-wide uppercase">
+            {NODE_KIND_LABELS[node.kind]}
+          </span>
+          <span className="text-text block truncate text-xs font-medium" title={node.label}>
+            {node.label}
+          </span>
+          {isEvent && node.evidenceType ? (
+            <span className="mt-0.5 block">
+              <EvidenceBadge kind={node.evidenceType} />
+            </span>
+          ) : null}
+          {!isEvent && node.status ? (
+            <span className="text-text-muted block text-[0.6875rem]">
+              {SENSOR_STATUS_LABELS[node.status]}
+            </span>
+          ) : null}
+        </span>
+      </div>
+      <Handle
+        type="source"
+        position={Position.Right}
+        className="!bg-border !border-surface-raised"
+      />
     </div>
   );
 }

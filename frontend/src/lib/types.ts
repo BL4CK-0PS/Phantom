@@ -14,13 +14,7 @@ export type EvidenceType = 'observed' | 'inferred' | 'predicted';
 
 /** Sensor kinds in the canonical schema. */
 export type SensorKind =
-  | 'blackspider'
-  | 'suricata'
-  | 'zeek'
-  | 'wazuh'
-  | 'osquery'
-  | 'falco'
-  | 'sysmon';
+  'blackspider' | 'suricata' | 'zeek' | 'wazuh' | 'osquery' | 'falco' | 'sysmon';
 
 /** Event types from the schema's registry. */
 export type EventType =
@@ -121,11 +115,15 @@ export type RiskLevel = 'low' | 'medium' | 'high' | 'critical';
 export type ConfidenceTier = 'tentative' | 'moderate' | 'high';
 
 export interface RiskRuleContribution {
-  /** Documented rule name as supplied by the risk assessment. */
+  /** Documented rule ID as supplied by the risk assessment. */
+  ruleId?: string;
+  /** Documented rule name or description as supplied by the risk assessment. */
   rule: string;
   evidenceIds: string[];
   /** Optional rule weight, when the assessment provides one. */
   weight?: number;
+  /** Optional rule points, when the assessment provides them. */
+  points?: number;
 }
 
 export interface RiskAssessment {
@@ -134,10 +132,16 @@ export interface RiskAssessment {
   rules: RiskRuleContribution[];
   /** Assessment confidence is a separate measurement and is never merged into score. */
   confidence: number | null;
+  /** Backend-supplied confidence tier, when present. */
+  confidenceTier?: ConfidenceTier | null;
+  /** Plain-language explanation of why confidence is what it is. */
+  confidenceFactors?: string[];
+  /** Risk ruleset version from the backend assessment. */
+  rulesVersion?: string;
   assessedAt?: string;
 }
 
-export type SensorHealthStatus = 'ok' | 'degraded' | 'down';
+export type SensorHealthStatus = 'ok' | 'degraded' | 'down' | 'unknown';
 
 export interface SensorHealth {
   sensorId: string;
@@ -156,13 +160,7 @@ export interface Enrichment {
 
 /** Graph node kinds from architecture §5.5. */
 export type GraphNodeKind =
-  | 'event'
-  | 'asset'
-  | 'identity'
-  | 'session'
-  | 'sensor'
-  | 'policy'
-  | 'action';
+  'event' | 'asset' | 'identity' | 'session' | 'sensor' | 'policy' | 'action';
 
 /** Relationship names from architecture §5.5. */
 export type GraphRelation =
@@ -214,6 +212,8 @@ export interface GraphNodeModel {
   /** Event node timestamp, used only for deterministic column ordering. */
   timestamp?: string;
   evidenceType?: EvidenceType;
+  /** Event type for event nodes, matching `phantom-api-contracts`. */
+  eventType?: EventType;
   status?: SensorHealthStatus;
 }
 

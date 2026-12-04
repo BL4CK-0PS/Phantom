@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type KeyboardEvent } from 'react';
 import { Background, Controls, ReactFlow, type Edge } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import type { InvestigationGraph } from '../../../lib/types';
@@ -45,10 +45,39 @@ export function EvidenceGraph({
     );
   }
 
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+
+    const nodeElement = target.closest('.react-flow__node');
+    const nodeId = nodeElement?.getAttribute('data-id');
+    if (nodeId) {
+      const matchingNode = graph.nodes.find((candidate) => candidate.id === nodeId);
+      if (matchingNode?.kind === 'event') {
+        event.preventDefault();
+        onSelectEvent(nodeId);
+      }
+      return;
+    }
+
+    const edgeElement = target.closest('.react-flow__edge');
+    const edgeId = edgeElement?.getAttribute('data-id');
+    if (edgeId) {
+      event.preventDefault();
+      onSelectEdge(edgeId);
+    }
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="h-full min-h-[22rem] flex-1" data-testid="evidence-graph">
+      <div
+        className="h-full min-h-[22rem] flex-1"
+        data-testid="evidence-graph"
+        onKeyDown={handleKeyDown}
+      >
         <ReactFlow<PhantomFlowNode, Edge>
+          className="graph-canvas"
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
@@ -66,6 +95,7 @@ export function EvidenceGraph({
           onEdgeClick={(_, edge) => onSelectEdge(edge.id)}
           ariaLabelConfig={{
             'node.a11yDescription.default': 'Press Enter to select this graph item.',
+            'edge.a11yDescription.default': 'Press Enter to inspect this evidence link.',
           }}
         >
           <Background color="var(--border-subtle)" gap={18} size={1} />
