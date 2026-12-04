@@ -14,9 +14,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.4",
     "@xyflow/react": "^13.0.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -28,6 +30,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "jsdom": "^31.0.1",
+    "msw": "^2.15.0",
     "oxlint": "^1.94.0",
     "prettier": "^3.10.2",
     "prettier-plugin-tailwindcss": "^0.8.1",

@@ -1306,6 +1306,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "phantom-sensor-falco"
+version = "1.0.0"
+dependencies = [
+ "chrono",
+ "phantom-correlation",
+ "phantom-domain",
+ "phantom-ingestion",
+ "phantom-sensor-util",
+ "serde_json",
+]
+
+[[package]]
 name = "phantom-sensor-osquery"
 version = "1.0.0"
 dependencies = [
@@ -1404,6 +1416,7 @@ dependencies = [
  "phantom-ingestion",
  "phantom-misp",
  "phantom-risk",
+ "phantom-sensor-falco",
  "phantom-sensor-osquery",
  "phantom-sensor-suricata",
  "phantom-sensor-sysmon",

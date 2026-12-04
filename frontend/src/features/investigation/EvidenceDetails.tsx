@@ -3,8 +3,10 @@ import type {
   GraphEdgeModel,
   GraphNodeModel,
   InvestigationGraph,
+  PcapRef,
   PhantomEvent,
 } from '../../lib/types';
+import { buildArkimeSessionUrl } from '../../lib/arkime';
 import {
   ACTION_STATUS_LABELS,
   EVIDENCE_LABELS,
@@ -29,6 +31,10 @@ export interface EvidenceDetailsProps {
   graph: InvestigationGraph;
   /** Enrichment for the selected event, if one was fetched. Context only. */
   enrichment?: Enrichment | null;
+  /** Arkime PCAP reference for the selected event (`GET /events/{id}/pcap`). */
+  pcapRef?: PcapRef | null;
+  pcapLoading?: boolean;
+  arkimeBaseUrl?: string;
   selectedEventId?: string;
   selectedNodeId?: string;
   selectedEdgeId?: string;
@@ -50,6 +56,9 @@ export function EvidenceDetails({
   events,
   graph,
   enrichment,
+  pcapRef,
+  pcapLoading = false,
+  arkimeBaseUrl = import.meta.env.VITE_ARKIME_BASE_URL,
   selectedEventId,
   selectedNodeId,
   selectedEdgeId,
@@ -252,8 +261,15 @@ export function EvidenceDetails({
               </>
             ) : null}
           </dl>
+          <ArkimePcapSection
+            pcapRef={pcapRef}
+            pcapLoading={pcapLoading}
+            arkimeBaseUrl={arkimeBaseUrl}
+          />
         </div>
       ) : null}
+
+      <SensorSpecificDetails event={event} />
 
       {flags.length > 0 ? (
         <div>
@@ -347,6 +363,242 @@ export function EvidenceDetails({
       {enrichment ? <EnrichmentNote {...enrichment} /> : null}
     </div>
   );
+}
+
+function ArkimePcapSection({
+  pcapRef,
+  pcapLoading,
+  arkimeBaseUrl,
+}: {
+  pcapRef?: PcapRef | null;
+  pcapLoading?: boolean;
+  arkimeBaseUrl?: string;
+}) {
+  if (pcapLoading) {
+    return (
+      <p className="text-text-muted mt-2 text-[0.6875rem]">
+        Checking packet capture reference…
+      </p>
+    );
+  }
+  if (pcapRef === undefined) return null;
+  if (pcapRef === null) {
+    return (
+      <p className="text-text-muted mt-2 text-[0.6875rem]">
+        No packet capture reference recorded for this event.
+      </p>
+    );
+  }
+
+  const arkimeUrl = buildArkimeSessionUrl(arkimeBaseUrl, pcapRef);
+
+  return (
+    <div
+      className="border-border-subtle bg-surface-inset mt-2 rounded border p-2 text-[0.6875rem]"
+      data-testid="arkime-pcap-section"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-text font-medium">Packet capture (Arkime)</span>
+        {arkimeUrl ? (
+          <a
+            href={arkimeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-focus font-medium underline underline-offset-2"
+          >
+            Open in Arkime
+          </a>
+        ) : (
+          <span className="text-text-muted">Viewer URL not configured</span>
+        )}
+      </div>
+      <p className="text-text-muted mt-1">
+        Window: {formatDateTime(pcapRef.startTime)} – {formatDateTime(pcapRef.endTime)}
+        {pcapRef.arkimeNode ? ` · node ${pcapRef.arkimeNode}` : ''}
+      </p>
+      <p className="text-text-muted mt-0.5 italic">
+        Packets may not be available if capture was down or retention expired.
+      </p>
+    </div>
+  );
+}
+
+function strField(data: Record<string, unknown>, key: string): string | undefined {
+  const value = data[key];
+  if (typeof value === 'string' && value.trim()) return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  return undefined;
+}
+
+function SensorSpecificDetails({ event }: { event: PhantomEvent }) {
+  const data = event.data;
+
+  if (event.source.sensor === 'sysmon' || event.process) {
+    const parentGuid = strField(data, 'parent_process_guid');
+    const user = strField(data, 'user');
+    const computer = strField(data, 'computer');
+    const eventId = strField(data, 'event_id');
+    return (
+      <div data-testid="sensor-detail-sysmon">
+        <h3 className="text-text-muted mb-1 text-xs font-semibold tracking-wide uppercase">
+          Process & Sysmon details
+        </h3>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+          {eventId ? (
+            <>
+              <dt className="text-text-muted">Sysmon Event ID</dt>
+              <dd className="font-mono">{eventId}</dd>
+            </>
+          ) : null}
+          {computer ? (
+            <>
+              <dt className="text-text-muted">Host</dt>
+              <dd className="font-mono">{computer}</dd>
+            </>
+          ) : null}
+          {user ? (
+            <>
+              <dt className="text-text-muted">User</dt>
+              <dd className="font-mono">{user}</dd>
+            </>
+          ) : null}
+          {event.process?.pid !== undefined ? (
+            <>
+              <dt className="text-text-muted">PID</dt>
+              <dd className="font-mono">{event.process.pid}</dd>
+            </>
+          ) : null}
+          {event.process?.exe ? (
+            <>
+              <dt className="text-text-muted">Executable</dt>
+              <dd className="font-mono break-all">{event.process.exe}</dd>
+            </>
+          ) : null}
+          {event.process?.guid ? (
+            <>
+              <dt className="text-text-muted">ProcessGuid</dt>
+              <dd className="font-mono break-all">{event.process.guid}</dd>
+            </>
+          ) : null}
+          {parentGuid ? (
+            <>
+              <dt className="text-text-muted">ParentProcessGuid</dt>
+              <dd className="font-mono break-all">{parentGuid}</dd>
+            </>
+          ) : null}
+          {event.process?.containerId ? (
+            <>
+              <dt className="text-text-muted">Container</dt>
+              <dd className="font-mono break-all">{event.process.containerId}</dd>
+            </>
+          ) : null}
+        </dl>
+        {event.process?.cmdline ? (
+          <div className="border-border-subtle bg-surface-inset mt-1.5 rounded border px-2 py-1">
+            <CommandText text={event.process.cmdline} />
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  if (event.source.sensor === 'zeek') {
+    const zeekFields: Array<[string, string | undefined]> = [
+      ['Zeek UID', strField(data, 'uid')],
+      ['Protocol', strField(data, 'protocol')],
+      ['Conn state', strField(data, 'conn_state')],
+      ['Duration (s)', strField(data, 'duration')],
+      ['Orig bytes', strField(data, 'orig_bytes')],
+      ['Resp bytes', strField(data, 'resp_bytes')],
+      ['DNS query', strField(data, 'query')],
+      ['HTTP host', strField(data, 'host')],
+      ['HTTP URI', strField(data, 'uri')],
+      ['Status code', strField(data, 'status_code')],
+      ['TLS SNI', strField(data, 'server_name')],
+      ['SSH client', strField(data, 'client')],
+      ['SSH auth attempts', strField(data, 'auth_attempts')],
+      ['Notice note', strField(data, 'note')],
+    ].filter((pair): pair is [string, string] => Boolean(pair[1]));
+    const authSuccessHeuristic = data.auth_success;
+    if (zeekFields.length === 0 && authSuccessHeuristic === undefined) return null;
+
+    return (
+      <div data-testid="sensor-detail-zeek">
+        <h3 className="text-text-muted mb-1 text-xs font-semibold tracking-wide uppercase">
+          Zeek protocol details
+        </h3>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+          {zeekFields.map(([label, value]) => (
+            <div key={label} className="contents">
+              <dt className="text-text-muted">{label}</dt>
+              <dd className="font-mono break-all">{value}</dd>
+            </div>
+          ))}
+          {authSuccessHeuristic !== undefined ? (
+            <>
+              <dt className="text-text-muted">SSH auth_success (heuristic)</dt>
+              <dd className="font-mono">
+                {String(authSuccessHeuristic)} — inferred from packet sizes, not an observed login
+              </dd>
+            </>
+          ) : null}
+        </dl>
+      </div>
+    );
+  }
+
+  if (event.source.sensor === 'blackspider') {
+    const authResult = strField(data, 'auth_result');
+    const username = strField(data, 'username');
+    const tactic = strField(data, 'tactic');
+    const probability = strField(data, 'probability');
+    if (!event.sessionId && !event.commandId && !authResult && !tactic) return null;
+
+    return (
+      <div data-testid="sensor-detail-blackspider">
+        <h3 className="text-text-muted mb-1 text-xs font-semibold tracking-wide uppercase">
+          BlackSpider session details
+        </h3>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+          {event.sessionId ? (
+            <>
+              <dt className="text-text-muted">Session ID</dt>
+              <dd className="font-mono">{event.sessionId}</dd>
+            </>
+          ) : null}
+          {event.commandId ? (
+            <>
+              <dt className="text-text-muted">Command ID</dt>
+              <dd className="font-mono">{event.commandId}</dd>
+            </>
+          ) : null}
+          {username ? (
+            <>
+              <dt className="text-text-muted">Username</dt>
+              <dd className="font-mono">{username}</dd>
+            </>
+          ) : null}
+          {authResult ? (
+            <>
+              <dt className="text-text-muted">Auth result</dt>
+              <dd className="font-mono">{authResult}</dd>
+            </>
+          ) : null}
+          {tactic ? (
+            <>
+              <dt className="text-text-muted">Predicted tactic</dt>
+              <dd className="font-mono">
+                {tactic}
+                {probability ? ` (p=${probability})` : ''}
+              </dd>
+            </>
+          ) : null}
+        </dl>
+      </div>
+    );
+  }
+
+  return null;
 }
 
 function CorrelationDetails({
