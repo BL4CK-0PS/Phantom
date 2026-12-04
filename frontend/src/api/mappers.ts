@@ -19,10 +19,7 @@ import type {
   UserSession,
 } from '../lib/types';
 import { EVIDENCE_LABELS, eventHeadline } from '../lib/format';
-import type {
-  AttackContextItem,
-  ReportSummaryItem,
-} from '../features/preview/previewScreens';
+import type { AttackContextItem, ReportSummaryItem } from '../features/preview/previewScreens';
 import type {
   ActionSpecDto,
   AssetDto,
@@ -163,7 +160,9 @@ export function mapGraph(
   sensors: SensorHealth[] = [],
 ): InvestigationGraph {
   const eventById = new Map(events.map((event) => [event.id, event]));
-  const sensorStatusById = new Map(sensors.map((sensor) => [`sensor:${sensor.sensorId}`, sensor.status]));
+  const sensorStatusById = new Map(
+    sensors.map((sensor) => [`sensor:${sensor.sensorId}`, sensor.status]),
+  );
 
   return {
     nodes: dto.nodes.map((node) => {
@@ -269,18 +268,21 @@ function formatTargetSelector(target: TargetSelectorDto): string {
 
 export function formatActionSummary(action: ActionSpecDto | ResolvedActionDto | null): string {
   if (!action) return 'Unresolved action';
-  const target = 'target' in action ? formatTargetSelector(action.target) : null;
+  if (action.type === 'preserve_evidence') {
+    return 'investigation_id' in action
+      ? `preserve_evidence(${action.investigation_id})`
+      : 'preserve_evidence';
+  }
+  const targetLabel = 'target' in action ? formatTargetSelector(action.target) : action.asset_id;
   switch (action.type) {
     case 'activate_decoy':
-      return `activate_decoy(${target ?? action.asset_id})`;
+      return `activate_decoy(${targetLabel})`;
     case 'switch_decoy_profile':
-      return `switch_decoy_profile(${target ?? action.asset_id}, profile=${action.profile})`;
+      return `switch_decoy_profile(${targetLabel}, profile=${action.profile})`;
     case 'increase_monitoring':
-      return `increase_monitoring(${target ?? action.asset_id})`;
+      return `increase_monitoring(${targetLabel})`;
     case 'apply_firewall_profile':
-      return `apply_firewall_profile(${target ?? action.asset_id}, ${action.profile_id} v${action.profile_version})`;
-    case 'preserve_evidence':
-      return 'preserve_evidence';
+      return `apply_firewall_profile(${targetLabel}, ${action.profile_id} v${action.profile_version})`;
   }
 }
 
@@ -406,36 +408,59 @@ export function buildReportSummaryItems(events: PhantomEvent[]): ReportSummaryIt
  * Extracts explicit ATT&CK tactic context from event metadata (`tactic`, `mitre`).
  */
 export function buildAttackContextItems(events: PhantomEvent[]): AttackContextItem[] {
-  const seen = new Set<string>();
-  const items: AttackContextItem[] = [];
+  const byKey = new Map<string, AttackContextItem>();
+
+  const pushEntry = (
+    key: string,
+    tactic: string,
+    evidenceKind: PhantomEvent['evidenceType'],
+    source: string,
+    eventId: string,
+  ) => {
+    const existing = byKey.get(key);
+    if (existing) {
+      if (!existing.supportingEventIds.includes(eventId)) {
+        existing.supportingEventIds.push(eventId);
+      }
+      return;
+    }
+    byKey.set(key, {
+      tactic,
+      evidenceKind,
+      source,
+      supportingEventIds: [eventId],
+    });
+  };
 
   for (const event of events) {
     const tactic = typeof event.data.tactic === 'string' ? event.data.tactic : undefined;
-    if (tactic && !seen.has(`${event.evidenceType}:${tactic}`)) {
-      seen.add(`${event.evidenceType}:${tactic}`);
-      items.push({
+    if (tactic) {
+      pushEntry(
+        `${event.evidenceType}:${tactic}`,
         tactic,
-        evidenceKind: event.evidenceType,
-        source: `${event.source.sensor} (${event.source.sensorId})`,
-      });
+        event.evidenceType,
+        `${event.source.sensor} (${event.source.sensorId})`,
+        event.id,
+      );
     }
     const mitre = event.data.mitre;
     if (mitre && typeof mitre === 'object' && !Array.isArray(mitre)) {
       const tactics = (mitre as Record<string, unknown>).tactic;
       if (Array.isArray(tactics)) {
         for (const entry of tactics) {
-          if (typeof entry === 'string' && !seen.has(`${event.evidenceType}:${entry}`)) {
-            seen.add(`${event.evidenceType}:${entry}`);
-            items.push({
-              tactic: entry,
-              evidenceKind: event.evidenceType,
-              source: `${event.source.sensor} rule metadata`,
-            });
+          if (typeof entry === 'string') {
+            pushEntry(
+              `${event.evidenceType}:${entry}`,
+              entry,
+              event.evidenceType,
+              `${event.source.sensor} rule metadata`,
+              event.id,
+            );
           }
         }
       }
     }
   }
 
-  return items;
+  return [...byKey.values()];
 }

@@ -142,6 +142,17 @@ export interface DashboardOverviewDto {
   active_investigations: InvestigationSummaryDto[];
 }
 
+export interface SessionSummaryDto {
+  id: string;
+  sensor_id: string;
+  external_session_id: string;
+  src_ip: string | null;
+  started_at: string;
+  ended_at: string;
+  asset_id: string | null;
+  event_count: number;
+}
+
 export interface GraphNodeDto {
   id: string;
   kind: GraphNodeKind;
@@ -242,8 +253,7 @@ export interface EnvironmentStateDto {
 }
 
 export type TargetSelectorDto =
-  | { type: 'asset'; asset_id: string }
-  | { type: 'investigation_asset' };
+  { type: 'asset'; asset_id: string } | { type: 'investigation_asset' };
 
 export type ActionSpecDto =
   | { type: 'activate_decoy'; target: TargetSelectorDto }
