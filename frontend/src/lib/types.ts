@@ -161,6 +161,20 @@ export interface Enrichment {
   lookedUpAt: string;
 }
 
+/** What the UI needs to build an Arkime link (`GET /events/{id}/pcap`). */
+export interface PcapRef {
+  communityId: string;
+  startTime: string;
+  endTime: string;
+  arkimeNode?: string;
+}
+
+export interface UserSession {
+  id: string;
+  username: string;
+  role: 'analyst' | 'admin';
+}
+
 /** Policy execution statuses from `crates/phantom-domain/src/policy.rs`. */
 export type ExecutionStatus =
   'pending' | 'rejected' | 'executing' | 'success' | 'failed' | 'uncertain';
