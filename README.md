@@ -43,5 +43,9 @@ The SSH decoy runs intruder commands for real. Read the [BlackSpider guide](docs
 - [ ] Setup and run steps, tested on a second laptop
 - [ ] Screenshot and demo video link
 - [ ] Measured results, including the Raspberry Pi and BeagleBone Black benchmark
-- [ ] License
+- [x] License
 - [ ] Remove the "Status: planning" note
+
+## License
+
+Licensed under the [MIT License](LICENSE).
