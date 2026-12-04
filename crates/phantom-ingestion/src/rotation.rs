@@ -123,7 +123,31 @@ fn wait(cursor: &Cursor) -> ReadBatch {
     }
 }
 
-/// An uncompressed sibling `<name>.<x>` / `<name>-<x>` whose first line matches `identity`.
+/// Returns true if `candidate` is an uncompressed sibling rotated copy of `name`
+/// (`<name>.<x>`, `<name>-<x>`, `<stem>.<x>.<ext>`, or `<stem>-<x>.<ext>`).
+fn is_rotated_sibling(name: &str, candidate: &str) -> bool {
+    if COMPRESSED.iter().any(|c| candidate.ends_with(c)) {
+        return false;
+    }
+    if let Some(rest) = candidate.strip_prefix(name) {
+        return (rest.starts_with('.') || rest.starts_with('-')) && rest.len() > 1;
+    }
+    let Some((stem, ext)) = name.rsplit_once('.') else {
+        return false;
+    };
+    if stem.is_empty() || ext.is_empty() {
+        return false;
+    }
+    let Some(body) = candidate.strip_suffix(ext).and_then(|s| s.strip_suffix('.')) else {
+        return false;
+    };
+    let Some(mid) = body.strip_prefix(stem) else {
+        return false;
+    };
+    (mid.starts_with('.') || mid.starts_with('-')) && mid.len() > 1
+}
+
+/// An uncompressed rotated sibling whose first line matches `identity`.
 fn find_rotated(path: &Path, identity: &str) -> io::Result<Option<PathBuf>> {
     let (Some(dir), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str())) else {
         return Ok(None);
@@ -143,9 +167,7 @@ fn find_rotated(path: &Path, identity: &str) -> io::Result<Option<PathBuf>> {
         .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
         .filter_map(|e| {
             let n = e.file_name().into_string().ok()?;
-            let rest = n.strip_prefix(name)?;
-            let rotated = (rest.starts_with('.') || rest.starts_with('-')) && rest.len() > 1;
-            (rotated && !COMPRESSED.iter().any(|c| n.ends_with(c))).then(|| e.path())
+            is_rotated_sibling(name, &n).then(|| e.path())
         })
         .collect();
     candidates.sort();
@@ -380,5 +402,18 @@ mod tests {
                 .kind(),
             ErrorKind::NotFound
         );
+    }
+
+    #[test]
+    fn stem_prefixed_zeek_rotation_drains_rotated_file_first() {
+        let d = tempfile::tempdir().expect("tmp");
+        let p = d.path().join("conn.log");
+        write(&p, "1\n");
+        let mut c = Cursor::default();
+        assert_eq!(drain(&p, &mut c), ["1"]);
+        append(&p, "2\n");
+        fs::rename(&p, d.path().join("conn.2026-12-04-05-00-00.log")).expect("rotate");
+        write(&p, "3\n");
+        assert_eq!(drain(&p, &mut c), ["2", "3"]);
     }
 }
