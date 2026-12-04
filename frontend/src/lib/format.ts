@@ -38,6 +38,7 @@ export const NODE_KIND_LABELS: Record<GraphNodeKind, string> = {
   asset: 'Asset',
   identity: 'Identity',
   session: 'Session',
+  investigation: 'Investigation',
   sensor: 'Sensor',
   policy: 'Policy',
   action: 'Action',

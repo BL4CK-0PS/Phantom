@@ -81,6 +81,23 @@ for (const [theme, vars] of [
   add(theme, 'border against surface', vars.border, vars.surface, UI);
   add(theme, 'focus ring against surface', vars.focus, vars.surface, UI);
   add(theme, 'focus ring against surface-raised', vars.focus, vars['surface-raised'], UI);
+  add(
+    theme,
+    'graph edge observed/inferred against surface',
+    vars['evidence-inferred'],
+    vars.surface,
+    UI,
+  );
+  add(theme, 'graph edge predicted against surface', vars['evidence-predicted'], vars.surface, UI);
+  add(
+    theme,
+    'graph edge correlated against surface',
+    vars['evidence-correlated'],
+    vars.surface,
+    UI,
+  );
+  add(theme, 'graph edge policy against surface', vars['risk-high'], vars.surface, UI);
+  add(theme, 'graph edge action against surface', vars['action-success'], vars.surface, UI);
 
   const badgeGroups = [
     ['evidence-observed', 0.12],

@@ -15,7 +15,9 @@ export interface WorkspaceSelection {
   view: WorkspaceView;
   /** Selected event, from `?event=`. */
   eventId?: string;
-  /** Selected correlation link, from `?edge=`. Event and edge are exclusive. */
+  /** Selected non-event graph node, from `?node=`. Event, node and edge are exclusive. */
+  nodeId?: string;
+  /** Selected correlation link, from `?edge=`. Event, node and edge are exclusive. */
   edgeId?: string;
 }
 
@@ -27,6 +29,7 @@ function readSelection(): WorkspaceSelection {
   return {
     view,
     eventId: params.get('event') ?? undefined,
+    nodeId: params.get('node') ?? undefined,
     edgeId: params.get('edge') ?? undefined,
   };
 }
@@ -37,6 +40,8 @@ function writeSelection(selection: WorkspaceSelection): void {
   else params.delete('view');
   if (selection.eventId) params.set('event', selection.eventId);
   else params.delete('event');
+  if (selection.nodeId) params.set('node', selection.nodeId);
+  else params.delete('node');
   if (selection.edgeId) params.set('edge', selection.edgeId);
   else params.delete('edge');
 
@@ -52,14 +57,16 @@ function writeSelection(selection: WorkspaceSelection): void {
  * Shared selection for the workspace (frontend guide, "Shared selection").
  *
  * The URL is the single source of truth: the timeline, graph and details all
- * read from it, so they cannot disagree. Selecting an event clears the edge and
- * vice versa.
+ * read from it, so they cannot disagree. Selecting an event, non-event node,
+ * or edge clears the other two.
  */
 export function useWorkspaceSelection(): {
   selection: WorkspaceSelection;
   showView: (view: WorkspaceView) => void;
   selectEvent: (eventId: string) => void;
+  selectNode: (nodeId: string) => void;
   selectEdge: (edgeId: string) => void;
+  clearSelection: () => void;
 } {
   const [selection, setSelection] = useState<WorkspaceSelection>(readSelection);
 
@@ -84,11 +91,25 @@ export function useWorkspaceSelection(): {
     setSelection(next);
   }, []);
 
+  const selectNode = useCallback((nodeId: string) => {
+    const next: WorkspaceSelection = { view: 'investigation', nodeId };
+    writeSelection(next);
+    setSelection(next);
+  }, []);
+
   const selectEdge = useCallback((edgeId: string) => {
     const next: WorkspaceSelection = { view: 'investigation', edgeId };
     writeSelection(next);
     setSelection(next);
   }, []);
 
-  return { selection, showView, selectEvent, selectEdge };
+  const clearSelection = useCallback(() => {
+    setSelection((previous) => {
+      const next: WorkspaceSelection = { view: previous.view };
+      writeSelection(next);
+      return next;
+    });
+  }, []);
+
+  return { selection, showView, selectEvent, selectNode, selectEdge, clearSelection };
 }

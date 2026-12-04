@@ -35,7 +35,8 @@ const NAV_LINKS: { view: WorkspaceView; label: string; href: string }[] = [
 
 function App() {
   const { theme, toggleTheme } = useTheme();
-  const { selection, showView, selectEvent, selectEdge } = useWorkspaceSelection();
+  const { selection, showView, selectEvent, selectNode, selectEdge, clearSelection } =
+    useWorkspaceSelection();
 
   const openInvestigation = (eventId?: string) => {
     if (eventId) {
@@ -139,7 +140,9 @@ function App() {
           <InvestigationPreview
             selection={selection}
             onSelectEvent={selectEvent}
+            onSelectNode={selectNode}
             onSelectEdge={selectEdge}
+            onClearSelection={clearSelection}
           />
         )}
       </main>

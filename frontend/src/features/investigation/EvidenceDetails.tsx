@@ -1,7 +1,16 @@
-import type { Enrichment, GraphEdgeModel, InvestigationGraph, PhantomEvent } from '../../lib/types';
+import type {
+  Enrichment,
+  GraphEdgeModel,
+  GraphNodeModel,
+  InvestigationGraph,
+  PhantomEvent,
+} from '../../lib/types';
 import {
+  ACTION_STATUS_LABELS,
   EVIDENCE_LABELS,
+  NODE_KIND_LABELS,
   SENSOR_LABELS,
+  SENSOR_STATUS_LABELS,
   eventCommand,
   eventHeadline,
   formatDateTime,
@@ -21,8 +30,10 @@ export interface EvidenceDetailsProps {
   /** Enrichment for the selected event, if one was fetched. Context only. */
   enrichment?: Enrichment | null;
   selectedEventId?: string;
+  selectedNodeId?: string;
   selectedEdgeId?: string;
   onSelectEvent: (eventId: string) => void;
+  onSelectNode?: (nodeId: string) => void;
   onSelectEdge?: (edgeId: string) => void;
 }
 
@@ -40,8 +51,10 @@ export function EvidenceDetails({
   graph,
   enrichment,
   selectedEventId,
+  selectedNodeId,
   selectedEdgeId,
   onSelectEvent,
+  onSelectNode,
   onSelectEdge,
 }: EvidenceDetailsProps) {
   const edge = selectedEdgeId
@@ -51,14 +64,30 @@ export function EvidenceDetails({
     return <CorrelationDetails edge={edge} graph={graph} onSelectEvent={onSelectEvent} />;
   }
 
+  const selectedGraphNode = selectedNodeId
+    ? graph.nodes.find((candidate) => candidate.id === selectedNodeId)
+    : undefined;
+  if (selectedGraphNode && selectedGraphNode.kind !== 'event') {
+    return (
+      <NodeDetails
+        node={selectedGraphNode}
+        events={events}
+        graph={graph}
+        onSelectEvent={onSelectEvent}
+        onSelectNode={onSelectNode}
+        onSelectEdge={onSelectEdge}
+      />
+    );
+  }
+
   const event = selectedEventId
     ? events.find((candidate) => candidate.id === selectedEventId)
     : undefined;
   if (!event) {
     return (
       <EmptyState title="Select an event">
-        Choose an event in the timeline or an event node in the graph to see its evidence,
-        provenance and related links.
+        Choose an event in the timeline or any node or link in the graph to inspect its evidence,
+        provenance and relationships.
       </EmptyState>
     );
   }
@@ -296,6 +325,107 @@ function CorrelationDetails({
                   ) : (
                     <span className="font-mono text-xs">{eventId}</span>
                   )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function NodeDetails({
+  node,
+  events,
+  graph,
+  onSelectEvent,
+  onSelectNode,
+  onSelectEdge,
+}: {
+  node: GraphNodeModel;
+  events: PhantomEvent[];
+  graph: InvestigationGraph;
+  onSelectEvent: (eventId: string) => void;
+  onSelectNode?: (nodeId: string) => void;
+  onSelectEdge?: (edgeId: string) => void;
+}) {
+  const connectedEdges = graph.edges.filter(
+    (candidate) => candidate.source === node.id || candidate.target === node.id,
+  );
+
+  return (
+    <div className="flex flex-col gap-4" data-testid="node-details">
+      <div>
+        <p className="text-text-muted text-[0.6875rem] font-semibold tracking-wide uppercase">
+          Selected {NODE_KIND_LABELS[node.kind]}
+        </p>
+        <h3 className="mt-1 text-base font-semibold">{node.label}</h3>
+        <p className="text-text-muted mt-0.5 font-mono text-[0.6875rem]">{node.id}</p>
+        {node.detail ? <p className="text-text-muted mt-1 text-xs">{node.detail}</p> : null}
+        {node.status ? (
+          <p className="mt-1 text-xs">
+            <span className="text-text-muted">Sensor status: </span>
+            {SENSOR_STATUS_LABELS[node.status]}
+          </p>
+        ) : null}
+        {node.actionStatus ? (
+          <p className="mt-1 text-xs">
+            <span className="text-text-muted">Action status: </span>
+            {ACTION_STATUS_LABELS[node.actionStatus]}
+          </p>
+        ) : null}
+      </div>
+
+      <div>
+        <h3 className="text-text-muted mb-1 text-xs font-semibold tracking-wide uppercase">
+          Connected graph items ({connectedEdges.length})
+        </h3>
+        {connectedEdges.length === 0 ? (
+          <p className="text-text-muted text-xs">No connected links recorded for this node.</p>
+        ) : (
+          <ul className="flex flex-col gap-1.5">
+            {connectedEdges.map((link) => {
+              const otherId = link.source === node.id ? link.target : link.source;
+              const otherIsEvent = events.some((candidate) => candidate.id === otherId);
+              return (
+                <li
+                  key={link.id}
+                  className="border-border-subtle rounded border px-2 py-1.5 text-xs"
+                >
+                  <p className="text-text-muted text-[0.6875rem]">
+                    {link.relation.replace(/_/g, ' ')}
+                  </p>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                    {otherIsEvent ? (
+                      <button
+                        type="button"
+                        className="text-text hover:text-focus text-left font-medium underline underline-offset-2"
+                        onClick={() => onSelectEvent(otherId)}
+                      >
+                        {nodeLabel(graph, otherId)}
+                      </button>
+                    ) : onSelectNode ? (
+                      <button
+                        type="button"
+                        className="text-text hover:text-focus text-left font-medium underline underline-offset-2"
+                        onClick={() => onSelectNode(otherId)}
+                      >
+                        {nodeLabel(graph, otherId)}
+                      </button>
+                    ) : (
+                      <span className="font-medium">{nodeLabel(graph, otherId)}</span>
+                    )}
+                    {onSelectEdge ? (
+                      <button
+                        type="button"
+                        className="text-text-muted hover:text-text text-[0.6875rem] underline underline-offset-2"
+                        onClick={() => onSelectEdge(link.id)}
+                      >
+                        Inspect link
+                      </button>
+                    ) : null}
+                  </div>
                 </li>
               );
             })}

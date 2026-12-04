@@ -153,11 +153,14 @@ describe('InvestigationWorkspace', () => {
     expect(onSelectEvent).toHaveBeenCalledWith('evt_01JQ8K3M4N5P6R7S8T9V0W1X2G');
   });
 
-  it('supports keyboard activation on graph event nodes and edges', () => {
+  it('supports keyboard navigation, Enter/Space activation, Escape clear, and screen-reader announcements', async () => {
+    const user = userEvent.setup();
     const onSelectEvent = vi.fn();
+    const onSelectNode = vi.fn();
     const onSelectEdge = vi.fn();
+    const onClearSelection = vi.fn();
 
-    render(
+    const { rerender } = render(
       <InvestigationWorkspace
         status="ready"
         investigation={previewInvestigation}
@@ -166,17 +169,73 @@ describe('InvestigationWorkspace', () => {
         sensors={previewSensors}
         risk={previewRisk}
         onSelectEvent={onSelectEvent}
+        onSelectNode={onSelectNode}
         onSelectEdge={onSelectEdge}
+        onClearSelection={onClearSelection}
       />,
     );
 
     const graphContainer = screen.getByTestId('evidence-graph');
-    const eventNode = graphContainer.querySelector(
+    const eventNode = graphContainer.querySelector<HTMLElement>(
       '.react-flow__node[data-id="evt_01JQ8K3M4N5P6R7S8T9V0W1X2E"]',
     );
+    const sensorNode = graphContainer.querySelector<HTMLElement>(
+      '.react-flow__node[data-id="sensor_bs_01"]',
+    );
     expect(eventNode).not.toBeNull();
+    expect(sensorNode).not.toBeNull();
+
+    // Enter activates an event node
     fireEvent.keyDown(eventNode!, { key: 'Enter' });
     expect(onSelectEvent).toHaveBeenCalledWith('evt_01JQ8K3M4N5P6R7S8T9V0W1X2E');
+
+    // Space activates a non-event node (e.g. sensor)
+    fireEvent.keyDown(sensorNode!, { key: ' ' });
+    expect(onSelectNode).toHaveBeenCalledWith('sensor_bs_01');
+
+    // Arrow navigation moves focus cleanly across nodes
+    eventNode!.focus();
+    expect(document.activeElement).toBe(eventNode);
+    fireEvent.keyDown(eventNode!, { key: 'ArrowRight' });
+    expect(document.activeElement).not.toBe(eventNode);
+
+    // Selecting a node announces it and Escape clears selection
+    rerender(
+      <InvestigationWorkspace
+        status="ready"
+        investigation={previewInvestigation}
+        events={previewEvents}
+        graph={previewGraph}
+        sensors={previewSensors}
+        risk={previewRisk}
+        selectedNodeId="sensor_sr_01"
+        onSelectEvent={onSelectEvent}
+        onSelectNode={onSelectNode}
+        onSelectEdge={onSelectEdge}
+        onClearSelection={onClearSelection}
+      />,
+    );
+
+    expect(screen.getByTestId('graph-announcer')).toHaveTextContent(
+      /Selected Sensor: Suricata sr-01/i,
+    );
+    expect(screen.getByTestId('node-details')).toHaveTextContent('Suricata sr-01');
+    expect(screen.getByTestId('node-details')).toHaveTextContent('Degraded');
+
+    fireEvent.keyDown(graphContainer, { key: 'Escape' });
+    expect(onClearSelection).toHaveBeenCalled();
+
+    // Accessible outline toggle renders all 8 node kinds & edges as semantic buttons
+    await user.click(screen.getByRole('button', { name: 'Accessible outline' }));
+    const outline = screen.getByTestId('graph-accessible-outline');
+    expect(outline).toBeInTheDocument();
+    expect(within(outline).getByText(/Investigation \(1\)/i)).toBeInTheDocument();
+    expect(within(outline).getByText(/Policy \(1\)/i)).toBeInTheDocument();
+    expect(within(outline).getByText(/Action \(1\)/i)).toBeInTheDocument();
+    await user.click(
+      within(outline).getByRole('button', { name: /^Isolate decoy on high risk egress$/i }),
+    );
+    expect(onSelectNode).toHaveBeenCalledWith('pol_01JQ8K3M4N5P6R7S8T9V0W1P01');
   });
 });
 

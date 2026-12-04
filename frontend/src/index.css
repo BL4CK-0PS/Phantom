@@ -414,32 +414,64 @@
   .node-glyph--identity {
     border-radius: 9999px;
   }
+  .node-glyph--investigation {
+    border-radius: 0.25rem;
+    clip-path: polygon(0 18%, 38% 18%, 48% 0, 100% 0, 100% 100%, 0 100%);
+  }
 
   .node-glyph--observed {
+    color: var(--evidence-observed);
     border-color: var(--evidence-observed);
     background-color: color-mix(in srgb, var(--evidence-observed) 22%, var(--surface-raised));
   }
   .node-glyph--inferred {
+    color: var(--evidence-inferred);
     border-color: var(--evidence-inferred);
     background-color: color-mix(in srgb, var(--evidence-inferred) 22%, var(--surface-raised));
   }
   .node-glyph--predicted {
+    color: var(--evidence-predicted);
     border-style: dashed;
     border-color: var(--evidence-predicted);
     background-color: color-mix(in srgb, var(--evidence-predicted) 22%, var(--surface-raised));
+  }
+
+  .node-glyph--action-success {
+    color: var(--action-success);
+    border-color: var(--action-success);
+    background-color: color-mix(in srgb, var(--action-success) 20%, var(--surface-raised));
+  }
+  .node-glyph--action-failed {
+    color: var(--action-failed);
+    border-color: var(--action-failed);
+    background-color: color-mix(in srgb, var(--action-failed) 20%, var(--surface-raised));
+  }
+  .node-glyph--action-uncertain {
+    color: var(--action-uncertain);
+    border-style: dashed;
+    border-color: var(--action-uncertain);
+    background-color: color-mix(in srgb, var(--action-uncertain) 20%, var(--surface-raised));
+  }
+  .node-glyph--action-rejected {
+    color: var(--action-rejected);
+    border-color: var(--action-rejected);
+    background-color: color-mix(in srgb, var(--action-rejected) 20%, var(--surface-raised));
   }
 
   .graph-node {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    width: 15rem;
-    border: 1px solid var(--border);
+    width: 15.5rem;
+    border: 1.5px solid var(--border);
     border-radius: 0.5rem;
     background-color: var(--surface-raised);
-    padding: 0.4375rem 0.5rem;
+    padding: 0.5rem 0.5625rem;
     text-align: left;
     cursor: pointer;
+    transition:
+      opacity 150ms ease,
+      border-color 150ms ease;
   }
 
   .graph-node:hover {
@@ -447,12 +479,30 @@
   }
 
   .graph-node--selected {
+    border-color: var(--focus);
     outline: 2px solid var(--focus);
-    outline-offset: 1px;
+    outline-offset: 2px;
+  }
+
+  .graph-node--connected {
+    border-color: var(--text);
+  }
+
+  .graph-node--dimmed {
+    opacity: 0.45;
   }
 
   .graph-node--predicted {
     border-style: dashed;
+    border-color: var(--evidence-predicted);
+  }
+
+  .graph-node--inferred {
+    border-color: var(--evidence-inferred);
+  }
+
+  .graph-node--observed {
+    border-color: var(--evidence-observed);
   }
 
   .graph-canvas {

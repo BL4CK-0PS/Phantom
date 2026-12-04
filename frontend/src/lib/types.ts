@@ -268,9 +268,9 @@ export interface AuditRecordItem {
   details: Record<string, unknown>;
 }
 
-/** Graph node kinds from architecture §5.5. */
+/** Graph node kinds from `crates/phantom-domain/src/investigation.rs` (architecture §5.5). */
 export type GraphNodeKind =
-  'event' | 'asset' | 'identity' | 'session' | 'sensor' | 'policy' | 'action';
+  'event' | 'asset' | 'identity' | 'session' | 'investigation' | 'sensor' | 'policy' | 'action';
 
 /** Relationship names from architecture §5.5. */
 export type GraphRelation =
@@ -325,6 +325,8 @@ export interface GraphNodeModel {
   /** Event type for event nodes, matching `phantom-api-contracts`. */
   eventType?: EventType;
   status?: SensorHealthStatus;
+  /** Optional action execution status for `action` nodes. */
+  actionStatus?: ExecutionStatus;
 }
 
 export interface GraphEdgeModel {

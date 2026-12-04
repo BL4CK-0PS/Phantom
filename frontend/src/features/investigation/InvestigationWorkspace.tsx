@@ -31,9 +31,12 @@ export interface InvestigationWorkspaceProps {
   /** Enrichment for the selected event, if fetched. Context only. */
   enrichment?: Enrichment | null;
   selectedEventId?: string;
+  selectedNodeId?: string;
   selectedEdgeId?: string;
   onSelectEvent: (eventId: string) => void;
+  onSelectNode?: (nodeId: string) => void;
   onSelectEdge: (edgeId: string) => void;
+  onClearSelection?: () => void;
 }
 
 const EMPTY_GRAPH: InvestigationGraph = { nodes: [], edges: [] };
@@ -54,9 +57,12 @@ export function InvestigationWorkspace({
   risk,
   enrichment,
   selectedEventId,
+  selectedNodeId,
   selectedEdgeId,
   onSelectEvent,
+  onSelectNode,
   onSelectEdge,
+  onClearSelection,
 }: InvestigationWorkspaceProps) {
   const loading = status === 'loading';
 
@@ -139,7 +145,7 @@ export function InvestigationWorkspace({
         <Panel
           title="Evidence graph"
           headingId="graph-heading"
-          className="h-[26rem] lg:h-auto"
+          className="min-h-[28rem] overflow-hidden lg:h-auto lg:min-h-0"
           action={
             <span className="text-text-muted text-[0.6875rem]">
               Shapes and labels identify nodes
@@ -156,9 +162,12 @@ export function InvestigationWorkspace({
             <EvidenceGraph
               graph={graph.nodes.length > 0 ? graph : EMPTY_GRAPH}
               selectedEventId={selectedEventId}
+              selectedNodeId={selectedNodeId}
               selectedEdgeId={selectedEdgeId}
               onSelectEvent={onSelectEvent}
+              onSelectNode={onSelectNode}
               onSelectEdge={onSelectEdge}
+              onClearSelection={onClearSelection}
             />
           )}
         </Panel>
@@ -206,8 +215,10 @@ export function InvestigationWorkspace({
                 graph={graph}
                 enrichment={enrichment}
                 selectedEventId={selectedEventId}
+                selectedNodeId={selectedNodeId}
                 selectedEdgeId={selectedEdgeId}
                 onSelectEvent={onSelectEvent}
+                onSelectNode={onSelectNode}
                 onSelectEdge={onSelectEdge}
               />
             )}
