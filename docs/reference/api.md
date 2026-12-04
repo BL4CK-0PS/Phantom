@@ -60,7 +60,7 @@ Sensors do not call the API. Adapters run inside `phantom-worker` and read senso
 | GET | `/environment` | analyst | Environment state |
 | GET | `/environment/decoys` | analyst | Decoy inventory |
 | GET | `/environment/firewall` | analyst | Active firewall profile and last verification per lab host |
-| GET | `/reports` | analyst | Not implemented yet: returns 501 `not_implemented` |
+| GET | `/reports` | analyst | Grounded investigation report (`?investigation_id=` optional; defaults to newest investigation) |
 | GET | `/audit` | admin | Audit records |
 | GET | `/notifications` | analyst | Notifications after `after_seq` (oldest first), for WebSocket resume. `next_cursor` is the last `seq` |
 

@@ -300,8 +300,19 @@ async fn login_rbac_and_read_endpoints() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(page["items"].as_array().map(Vec::len), Some(1));
 
-    let (status, _, body) = call(&app, get("/api/v1/reports", Some(&analyst))).await;
-    assert_eq!((status, body["error"]["code"].as_str()), (StatusCode::NOT_IMPLEMENTED, Some("not_implemented")));
+    let (status, _, report) = call(&app, get("/api/v1/reports", Some(&analyst))).await;
+    assert_eq!(status, StatusCode::OK, "{report}");
+    assert_eq!(report["investigation"]["id"], inv.as_str());
+    assert!(report["events"].as_array().is_some_and(|evs| !evs.is_empty()), "{report}");
+    assert!(report["risk"]["score"].as_f64().is_some(), "{report}");
+    assert_eq!(report["epistemic_counts"]["predicted"], 1, "{report}");
+
+    let (status, _, missing_report) =
+        call(&app, get("/api/v1/reports?investigation_id=inv_missing", Some(&analyst))).await;
+    assert_eq!((status, missing_report["error"]["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")));
+
+    let (status, _, bad_report_query) = call(&app, get("/api/v1/reports?bogus=1", Some(&analyst))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{bad_report_query}");
 
     let (status, _, notes) = call(&app, get("/api/v1/notifications?after_seq=0&limit=200", Some(&analyst))).await;
     assert_eq!(status, StatusCode::OK);

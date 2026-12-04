@@ -1,6 +1,7 @@
 //! `/api/v1` handlers. Every protected handler checks the caller's role with
 //! [`require`]; no handler accepts a shell command, a free-form address or raw rules.
 
+use std::collections::BTreeSet;
 use std::str::FromStr;
 use std::time::Instant;
 
@@ -11,8 +12,9 @@ use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use phantom_api_contracts::{
     error_code, AssetRelationship, AuditRecord, CanonicalEvent, DashboardOverview, Enrichment, EnvironmentState,
-    FirewallState, InvestigationGraph, InvestigationSummary, LoginRequest, Me, Notification, Page, PcapRef, Policy,
-    PolicyCreateRequest, PolicyExecution, RiskAssessment, Role, SensorHealthRecord, SensorSummary, SessionSummary,
+    FirewallState, InvestigationGraph, InvestigationReport, InvestigationSummary, LoginRequest, Me, Notification, Page,
+    PcapRef, Policy, PolicyCreateRequest, PolicyExecution, ReportParts, RiskAssessment, Role, SensorHealthRecord,
+    SensorSummary, SessionSummary,
 };
 use phantom_controller::audit::{action, record};
 use phantom_domain::asset::{Asset, AssetKind};
@@ -366,9 +368,59 @@ async fn firewall(State(st): State<AppState>, auth: AuthSession) -> ApiResult<Js
     Ok(Json(Page { items: control::firewall_state(&st.pool).await?, next_cursor: None }))
 }
 
-async fn reports(auth: AuthSession) -> ApiResult<Json<()>> {
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReportQuery {
+    investigation_id: Option<String>,
+}
+
+async fn reports(
+    State(st): State<AppState>,
+    auth: AuthSession,
+    ApiQuery(q): ApiQuery<ReportQuery>,
+) -> ApiResult<Json<InvestigationReport>> {
     require(&auth, Role::Analyst).await?;
-    Err(ApiError::new(StatusCode::NOT_IMPLEMENTED, error_code::NOT_IMPLEMENTED, "reports are not implemented yet"))
+    let investigation = match q.investigation_id {
+        Some(id) => existing_investigation(&st, &id).await?,
+        None => investigations::list(&st.pool, None, None, 1)
+            .await?
+            .items
+            .into_iter()
+            .next()
+            .ok_or_else(|| ApiError::not_found("investigation"))?,
+    };
+    let evs = investigations::events(&st.pool, &investigation.id, MAX_INVESTIGATION_EVENTS).await?;
+    let links = investigations::links(&st.pool, &investigation.id).await?;
+    let graph = phantom_correlation::build_graph(&evs, &links);
+    let risk = investigations::latest_risk(&st.pool, &investigation.id).await?;
+    let mut enrichments = Vec::new();
+    let mut seen_enrichments = BTreeSet::new();
+    for event in &evs {
+        for item in events::enrichments(&st.pool, &event.id).await? {
+            if seen_enrichments.insert(item.id.clone()) {
+                enrichments.push(item);
+            }
+        }
+    }
+    let executions = control::list_executions(&st.pool, None, 200)
+        .await?
+        .items
+        .into_iter()
+        .filter(|execution| execution.investigation_id == investigation.id)
+        .collect();
+    let now = Utc::now();
+    let overview = views::overview(&st.pool, now).await?;
+    Ok(Json(InvestigationReport::from_parts(ReportParts {
+        investigation,
+        events: evs,
+        graph,
+        risk,
+        enrichments,
+        executions,
+        sensors: overview.sensors,
+        quarantined_last_24h: overview.quarantined_last_24h,
+        generated_at: now,
+    })))
 }
 
 // Audit and notifications ------------------------------------------------------------
