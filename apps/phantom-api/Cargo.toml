@@ -1,0 +1,37 @@
+[package]
+name = "phantom-api"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+argon2.workspace = true
+axum.workspace = true
+axum-login.workspace = true
+chrono.workspace = true
+futures-util.workspace = true
+phantom-api-contracts.workspace = true
+phantom-controller.workspace = true
+phantom-correlation.workspace = true
+phantom-domain.workspace = true
+phantom-risk.workspace = true
+phantom-storage.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tower-sessions.workspace = true
+tower-sessions-sqlx-store.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+http-body-util.workspace = true
+tower.workspace = true
+
+[lints]
+workspace = true
