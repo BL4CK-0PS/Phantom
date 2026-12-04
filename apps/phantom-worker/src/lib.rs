@@ -3,6 +3,7 @@
 
 pub mod actions;
 pub mod config;
+pub mod intel;
 pub mod runner;
 
 use thiserror::Error;

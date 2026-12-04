@@ -12,6 +12,9 @@ pub const EXECUTION: &str = "exe";
 pub const AUDIT: &str = "aud";
 pub const USER: &str = "usr";
 pub const SESSION: &str = "ses";
+/// REVIEW(Kishanth): added by Dharshan for the MISP and Arkime writers.
+pub const ENRICHMENT: &str = "enr";
+pub const PCAP_REF: &str = "pcp";
 
 pub fn new_id(prefix: &str) -> String {
     format!("{prefix}_{}", Ulid::generate())

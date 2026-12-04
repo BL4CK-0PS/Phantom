@@ -402,6 +402,37 @@ pub async fn firewall_profile_keys(pool: &PgPool) -> Result<Vec<(String, i32)>> 
     Ok(sqlx::query_as("SELECT id, version FROM firewall_profiles").fetch_all(pool).await?)
 }
 
+/// Records the firewall profile now in force on an asset. Call only after a
+/// verifier confirmed it; `verification` is the verifier's result.
+///
+/// REVIEW(Kishanth): added by Dharshan (integration audit F10: no writer existed).
+pub async fn record_firewall_state(
+    pool: &PgPool,
+    asset_id: &str,
+    profile_id: &str,
+    profile_version: i32,
+    execution_id: &str,
+    verified_at: DateTime<Utc>,
+    verification: &serde_json::Value,
+) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO firewall_state (asset_id, profile_id, profile_version, applied_by_execution_id, verified_at, verification)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (asset_id) DO UPDATE SET profile_id = EXCLUDED.profile_id, profile_version = EXCLUDED.profile_version,
+           applied_by_execution_id = EXCLUDED.applied_by_execution_id, verified_at = EXCLUDED.verified_at,
+           verification = EXCLUDED.verification",
+    )
+    .bind(asset_id)
+    .bind(profile_id)
+    .bind(profile_version)
+    .bind(execution_id)
+    .bind(verified_at)
+    .bind(verification)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
 pub async fn firewall_state(pool: &PgPool) -> Result<Vec<FirewallState>> {
     let rows: Vec<(String, Option<String>, Option<i32>, Option<String>, Option<DateTime<Utc>>, Value)> = sqlx::query_as(
         "SELECT asset_id, profile_id, profile_version, applied_by_execution_id, verified_at, verification

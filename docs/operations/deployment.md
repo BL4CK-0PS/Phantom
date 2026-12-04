@@ -65,3 +65,13 @@ Measure with `docker stats --no-stream` after each step. If memory runs short, s
 1. Cut attacker access first: `docker compose stop honeypot`.
 2. Leave the firewalls in place.
 3. Stop the remaining services if needed, and record what happened in the audit log.
+
+## Worker settings for Dharshan's components
+
+| Variable | Meaning |
+|---|---|
+| `PHANTOM_SOURCES` | Add `suricata-01=suricata:suricata-eve:<eve.json>` and `wazuh-01=wazuh:wazuh-alerts:<alerts.json>`. Raw formats are locked to their sensor kind. |
+| `PHANTOM_SENSOR_STALE_SECS` | Silence after which a source is reported stale (default 300). |
+| `PHANTOM_MISP_URL`, `PHANTOM_MISP_API_KEY`, `PHANTOM_MISP_CA_CERT` | Enable MISP enrichment. Unset = off; invalid = the worker refuses to start. |
+| `PHANTOM_ARKIME_BASE_URL`, `PHANTOM_ARKIME_WINDOW_SECS`, `PHANTOM_ARKIME_NODE` | Enable Arkime references. |
+| `PHANTOM_FIREWALL_EXECUTOR_CONFIG` | Register the firewall executor (proposed contract). The file must not be group- or other-writable. |

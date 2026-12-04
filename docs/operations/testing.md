@@ -84,3 +84,7 @@ dig @8.8.8.8 example.com
 | Date | Run by | Test | Result | Notes |
 |---|---|---|---|---|
 | | | | | |
+
+## Dharshan's components
+
+Database tests `apps/phantom-worker/tests/{raw_sensors,intel,firewall_policy}.rs` run with the suite above. Container tests (they never touch the host firewall): `sensors/ufw/tests/run-isolated-netns-test.sh`, `sensors/ufw/tests/run-executor-netns-test.sh`, `sensors/suricata/tests/validate-config.sh`, `sensors/wazuh/tests/validate-logtest.sh`. `sensors/run-all-tests.sh --with-docker` runs everything available. Results and what is mocked: docs/implementation/dharshan-final-verification-report.md.

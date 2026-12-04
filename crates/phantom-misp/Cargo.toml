@@ -1,0 +1,18 @@
+[package]
+name = "phantom-misp"
+description = "MISP threat-intelligence lookups producing PHANTOM enrichment records (context, never evidence)"
+version = "1.0.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+url = "2"
+ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
+
+[lints]
+workspace = true

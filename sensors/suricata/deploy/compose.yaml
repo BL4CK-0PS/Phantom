@@ -1,0 +1,31 @@
+# Suricata for PHANTOM: IDS only, capturing on BlackSpider's lab bridge.
+# Usage (from sensors/suricata/):
+#   cp deploy/suricata.env.example .env    # then set SURICATA_IMAGE to a current tag
+#   docker compose -f deploy/compose.yaml --env-file .env up -d
+services:
+  suricata:
+    container_name: phantom-suricata
+    image: ${SURICATA_IMAGE:?set SURICATA_IMAGE to a current jasonish/suricata tag}
+    # Capture needs the host's interfaces. Deployment exception (architecture §5.2.2):
+    # NET_ADMIN, NET_RAW for AF_PACKET capture; SYS_NICE for thread priorities.
+    network_mode: host
+    cap_add: [NET_ADMIN, NET_RAW, SYS_NICE]
+    # IDS mode only: AF_PACKET (-i). Never NFQUEUE or AF_PACKET copy-mode IPS.
+    command:
+      - -i
+      - ${SURICATA_CAPTURE_IFACE:-br-honeynet}
+      - --include
+      - /etc/suricata/phantom/phantom.yaml
+      - --set
+      - vars.address-groups.HOME_NET=${SURICATA_HOME_NET:-[172.30.99.0/24]}
+    volumes:
+      - ./phantom.yaml:/etc/suricata/phantom/phantom.yaml:ro
+      - ./rules/phantom-local.rules:/etc/suricata/phantom/phantom-local.rules:ro
+      - ./update/disable.conf:/etc/suricata/disable.conf:ro
+      - ${SURICATA_LOG_DIR:?set SURICATA_LOG_DIR}:/var/log/suricata
+      - suricata-rules:/var/lib/suricata
+    mem_limit: ${SURICATA_MEM_LIMIT:-1g}
+    restart: unless-stopped
+
+volumes:
+  suricata-rules:

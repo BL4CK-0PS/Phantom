@@ -91,3 +91,11 @@ The controller applies only predefined, versioned profiles from `firewall_profil
 ## Tests
 
 Run the network tests in [testing](../operations/testing.md#isolation-tests) from a second machine. Reading `ufw status` is not proof.
+
+## Implementation in this repository
+
+- `sensors/ufw/phantom-firewall.sh` (`plan` by default; `apply`, `verify`, `status`, `rollback`, `ensure-docker-chain`), example config `firewall.env.example`, systemd unit for reboot recovery.
+- Lockout protection reads live SSH sessions with `ss` (not only `SSH_CONNECTION`, which `sudo` strips) and refuses if any peer is outside `ADMIN_IP`, if `ss` is unavailable, or if `sshd` listens on a port other than `ADMIN_SSH_PORT`.
+- Rollback recognises the admin rule by exact comparison with the rule saved in the backup.
+- Firewall profiles for the controller: `crates/phantom-firewall-executor` (proposed contract; see docs/implementation/dharshan-final-verification-report.md §6 D4). Profiles can only restrict (no ACCEPT) and always exempt the telemetry path.
+- Tests: `sensors/ufw/tests/run-offline-tests.sh`, `run-isolated-netns-test.sh`, `run-executor-netns-test.sh` (container network namespaces only).

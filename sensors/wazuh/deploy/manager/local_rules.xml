@@ -1,0 +1,17 @@
+<!--
+  PHANTOM rules. Install as /var/ossec/etc/rules/local_rules.xml on the manager.
+  IDs are from the custom range 100000-120000. The Wazuh adapter maps these
+  IDs to firewall_block (phantom-wazuh-adapter DEFAULT_FIREWALL_RULE_IDS).
+-->
+<group name="phantom,firewall,">
+  <rule id="100100" level="5">
+    <decoded_as>phantom-ufw</decoded_as>
+    <description>PHANTOM: UFW blocked $(srcip) to $(dstip):$(dstport)</description>
+  </rule>
+
+  <rule id="100101" level="5">
+    <if_sid>100100</if_sid>
+    <protocol>ICMP</protocol>
+    <description>PHANTOM: UFW blocked $(srcip) to $(dstip) (ICMP)</description>
+  </rule>
+</group>
