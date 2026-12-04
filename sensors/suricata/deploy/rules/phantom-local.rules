@@ -1,0 +1,14 @@
+# PHANTOM decoy rules. SIDs from the local range 1000000-1999999.
+# No legitimate traffic goes to or from a decoy, so each of these is high-signal.
+# Thresholds limit each rule to one alert per source per minute, to keep the
+# evidence readable without hiding that the activity continued (flow records remain).
+#
+# Caveat for 1000001: if Docker's userland proxy forwards the decoy port, the
+# honeypot side sees the bridge gateway (in HOME_NET) as the source and this
+# rule cannot fire. Set "userland-proxy": false in Docker's daemon.json, then
+# check that the decoy sees the real client address.
+alert tcp $EXTERNAL_NET any -> $HOME_NET 22 (msg:"PHANTOM inbound SSH to decoy"; flow:to_server; flags:S; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; sid:1000001; rev:1;)
+alert tcp $HOME_NET any -> $EXTERNAL_NET any (msg:"PHANTOM decoy outbound TCP attempt"; flags:S; threshold:type limit, track by_src, count 1, seconds 60; classtype:policy-violation; sid:1000002; rev:1;)
+alert udp $HOME_NET any -> $EXTERNAL_NET any (msg:"PHANTOM decoy outbound UDP attempt"; threshold:type limit, track by_src, count 1, seconds 60; classtype:policy-violation; sid:1000003; rev:1;)
+# ICMP is part of the egress isolation tests (ping from inside the decoy).
+alert icmp $HOME_NET any -> $EXTERNAL_NET any (msg:"PHANTOM decoy outbound ICMP attempt"; itype:8; threshold:type limit, track by_src, count 1, seconds 60; classtype:policy-violation; sid:1000004; rev:1;)

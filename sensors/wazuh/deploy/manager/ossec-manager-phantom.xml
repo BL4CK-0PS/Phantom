@@ -1,0 +1,20 @@
+<!--
+  Fragments to merge into the manager's /var/ossec/etc/ossec.conf.
+  Do not replace the whole file: the image's default carries settings this does not.
+  Check the result with: python3 sensors/wazuh/deploy/check_ossec_conf.py manager <ossec.conf>
+-->
+<ossec_config>
+  <global>
+    <!-- alerts.json is what phantom-worker reads (read-only mount of /var/ossec/logs). -->
+    <jsonout_output>yes</jsonout_output>
+    <alerts_log>yes</alerts_log>
+    <logall>no</logall>
+    <logall_json>no</logall_json>
+  </global>
+
+  <!--
+    Active response: delete every <active-response> block from the default file.
+    <command> definitions may stay; without an <active-response> binding they never run.
+    PHANTOM's controller is the only component allowed to change the lab (§5.2.2).
+  -->
+</ossec_config>

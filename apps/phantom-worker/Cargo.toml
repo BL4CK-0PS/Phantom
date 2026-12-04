@@ -7,6 +7,12 @@ publish.workspace = true
 
 [dependencies]
 chrono.workspace = true
+phantom-api-contracts.workspace = true
+phantom-arkime = { path = "../../crates/phantom-arkime" }
+phantom-firewall-executor = { path = "../../crates/phantom-firewall-executor" }
+phantom-misp = { path = "../../crates/phantom-misp" }
+phantom-sensor-suricata = { path = "../../crates/phantom-sensor-suricata" }
+phantom-sensor-wazuh = { path = "../../crates/phantom-sensor-wazuh" }
 phantom-controller.workspace = true
 phantom-correlation.workspace = true
 phantom-domain.workspace = true
@@ -21,7 +27,6 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
-phantom-api-contracts.workspace = true
 sqlx.workspace = true
 tempfile.workspace = true
 

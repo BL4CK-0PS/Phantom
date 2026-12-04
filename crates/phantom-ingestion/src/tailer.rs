@@ -37,6 +37,9 @@ pub enum ResetReason {
     Truncated,
     /// The file's first line changed, so it is a different file.
     Replaced,
+    /// The previous file was rotated away, its remainder was read to the end, and
+    /// reading moved on to the new file (see `rotation`).
+    Rotated,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,6 +102,11 @@ pub fn read_new_lines(path: &Path, cursor: &Cursor, max_bytes: usize) -> io::Res
         next: Cursor { file_identity: identity, byte_offset: pos },
         reset,
     })
+}
+
+/// Identity (SHA-256 of the first line) of the file at `path`; empty until it has one.
+pub fn identity_of(path: &Path) -> io::Result<String> {
+    file_identity(&mut File::open(path)?)
 }
 
 fn file_identity(file: &mut File) -> io::Result<String> {

@@ -1,0 +1,25 @@
+<!--
+  PHANTOM: decode UFW block lines ("[UFW BLOCK] IN=... SRC=... DST=... PROTO=...").
+  Install as /var/ossec/etc/decoders/local_decoder.xml on the manager.
+  Check with /var/ossec/bin/wazuh-logtest before relying on it (docs/sensors/wazuh.md).
+
+  Ownership (architecture §19 item 11, still open): only [UFW BLOCK] lines are
+  decoded here. There is deliberately no decoder for BLACKSPIDER_EGRESS_DROP.
+-->
+<decoder name="phantom-ufw">
+  <prematch>[UFW BLOCK] </prematch>
+</decoder>
+
+<!-- TCP/UDP: ports present. The first matching child wins. -->
+<decoder name="phantom-ufw-ports">
+  <parent>phantom-ufw</parent>
+  <regex>SRC=(\S+) DST=(\S+) \.+PROTO=(\S+) SPT=(\d+) DPT=(\d+)</regex>
+  <order>srcip,dstip,protocol,srcport,dstport</order>
+</decoder>
+
+<!-- ICMP and other protocols without ports. -->
+<decoder name="phantom-ufw-noports">
+  <parent>phantom-ufw</parent>
+  <regex>SRC=(\S+) DST=(\S+) \.+PROTO=(\S+)</regex>
+  <order>srcip,dstip,protocol</order>
+</decoder>

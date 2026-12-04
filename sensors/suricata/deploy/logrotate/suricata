@@ -1,0 +1,17 @@
+# /etc/logrotate.d/phantom-suricata on the lab VM. Adjust the path to
+# SURICATA_LOG_DIR. Suricata reopens eve.json on SIGHUP.
+# delaycompress keeps the newest rotated file uncompressed so the adapter can
+# finish reading it after rotation (architecture §5.2.2: no lost lines).
+/srv/phantom/suricata/logs/eve.json {
+    daily
+    rotate 7
+    maxsize 500M
+    missingok
+    notifempty
+    compress
+    delaycompress
+    sharedscripts
+    postrotate
+        docker kill --signal=HUP phantom-suricata >/dev/null 2>&1 || true
+    endscript
+}

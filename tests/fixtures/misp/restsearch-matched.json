@@ -1,0 +1,10 @@
+{"response":{"Attribute":[
+ {"id":"4101","event_id":"88","object_id":"0","category":"Network activity","type":"ip-dst","to_ids":true,"uuid":"5f1c2a8e-0000-4000-8000-000000004101","timestamp":"1764000000","distribution":"5","comment":"","deleted":false,"value":"198.51.100.7",
+  "Event":{"org_id":"2","distribution":"3","id":"88","info":"OSINT - payload staging hosts","orgc_id":"3","uuid":"5f1c2a8e-0000-4000-8000-000000000088","Orgc":{"id":"3","name":"CIRCL"}},
+  "Tag":[{"id":"12","name":"tlp:white","colour":"#ffffff"},{"id":"40","name":"misp:confidence-level=\"usually-confident\""}]},
+ {"id":"5230","event_id":"121","object_id":"0","category":"Network activity","type":"ip-dst|port","to_ids":false,"timestamp":"1764100000","value":"198.51.100.7|443",
+  "Event":{"id":"121","info":"Scanner list <b>weekly</b>","Orgc":{"id":"3","name":"CIRCL"}},
+  "Tag":[{"id":"12","name":"tlp:white"}]},
+ {"id":"6000","event_id":"130","category":"Network activity","type":"ip-dst","to_ids":true,"value":"198.51.100.70",
+  "Event":{"id":"130","info":"different host"},"Tag":[{"name":"tlp:green"}]}
+]}}

@@ -44,3 +44,10 @@ Show enrichment in the evidence panel with the MISP event IDs, tags and lookup t
 - A MISP match never appears as an observed event.
 - A MISP outage does not stop ingestion.
 - Fixtures: one matched and one unmatched `restSearch` response.
+
+## Implementation in this repository
+
+- Client: `crates/phantom-misp`. Worker step: `apps/phantom-worker/src/intel.rs`, enabled when `PHANTOM_MISP_URL` is set (with `PHANTOM_MISP_API_KEY`; optional `PHANTOM_MISP_CA_CERT`, `PHANTOM_MISP_TIMEOUT_SECS`, `PHANTOM_MISP_CACHE_TTL_SECS`, `PHANTOM_MISP_LIMIT`).
+- Looks up public IPs and DNS/HTTP/TLS names from new network events; lab-internal and special-purpose addresses are never sent.
+- Writes `enrichments` (one per event and indicator), read through `GET /api/v1/events/{id}/enrichments`. A failure writes nothing, never blocks ingestion, and backs off (honouring `Retry-After`).
+- Enrichments create no events and are read by neither risk rules nor the controller.

@@ -1,0 +1,78 @@
+%YAML 1.1
+---
+# PHANTOM settings for Suricata, loaded with `--include` on top of the image's
+# stock suricata.yaml.
+#
+# IMPORTANT (checked on Suricata 8.0.8 with --dump-config): an include REPLACES
+# each top-level key it sets rather than merging it. So `vars` and `outputs`
+# below are complete sections. Re-check them against the stock file whenever
+# the Suricata version changes (sensors/suricata/tests/validate-config.sh does).
+#
+# HOME_NET is BlackSpider's lab bridge. Override per deployment with
+#   --set vars.address-groups.HOME_NET=[<cidr>]   (SURICATA_HOME_NET in compose)
+
+vars:
+  address-groups:
+    HOME_NET: "[172.30.99.0/24]"
+    EXTERNAL_NET: "!$HOME_NET"
+    HTTP_SERVERS: "$HOME_NET"
+    SMTP_SERVERS: "$HOME_NET"
+    SQL_SERVERS: "$HOME_NET"
+    DNS_SERVERS: "$HOME_NET"
+    TELNET_SERVERS: "$HOME_NET"
+    AIM_SERVERS: "$EXTERNAL_NET"
+    DC_SERVERS: "$HOME_NET"
+    DNP3_SERVER: "$HOME_NET"
+    DNP3_CLIENT: "$HOME_NET"
+    MODBUS_CLIENT: "$HOME_NET"
+    MODBUS_SERVER: "$HOME_NET"
+    ENIP_CLIENT: "$HOME_NET"
+    ENIP_SERVER: "$HOME_NET"
+  port-groups:
+    HTTP_PORTS: "80"
+    SHELLCODE_PORTS: "!80"
+    ORACLE_PORTS: 1521
+    SSH_PORTS: 22
+    DNP3_PORTS: 20000
+    MODBUS_PORTS: 502
+    FILE_DATA_PORTS: "[$HTTP_PORTS,110,143]"
+    FTP_PORTS: 21
+    GENEVE_PORTS: 6081
+    VXLAN_PORTS: 4789
+    TEREDO_PORTS: 3544
+    SIP_PORTS: "[5060, 5061]"
+
+# Only what PHANTOM reads: EVE JSON with Community ID. No fast.log, no
+# pcap-log (Arkime owns packet capture), no file-store.
+outputs:
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: eve.json
+      community-id: true
+      community-id-seed: 0
+      types:
+        - alert:
+            tagged-packets: no
+        - flow
+        - dns
+        - http:
+            extended: yes
+        - tls:
+            extended: yes
+        - ssh
+        - anomaly:
+            enabled: yes
+        - stats:
+            totals: yes
+            threads: no
+            deltas: no
+
+stats:
+  enabled: yes
+  interval: 30
+
+default-rule-path: /var/lib/suricata/rules
+rule-files:
+  - suricata.rules                              # written by suricata-update (ET Open)
+  - /etc/suricata/phantom/phantom-local.rules   # decoy rules below
