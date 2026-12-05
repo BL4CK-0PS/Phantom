@@ -1,0 +1,42 @@
+{
+  "format_version": 1,
+  "telemetry": [
+    { "proto": "tcp", "cidr": "203.0.113.1/32", "port": 1514 },
+    { "proto": "tcp", "cidr": "203.0.113.1/32", "port": 1515 }
+  ],
+  "assets": {
+    "ast_decoy_ssh": { "address": "172.30.99.10", "target_kind": "container", "synthetic": true }
+  },
+  "profiles": [
+    {
+      "id": "baseline",
+      "version": 1,
+      "target_kind": "container",
+      "rules": [
+        { "direction": "ingress", "action": "allow", "proto": "tcp", "port": 22 },
+        { "direction": "ingress", "action": "drop", "proto": "all" },
+        { "direction": "egress", "action": "allow", "proto": "all" }
+      ]
+    },
+    {
+      "id": "isolate-host",
+      "version": 1,
+      "target_kind": "container",
+      "rules": [
+        { "direction": "egress", "action": "drop", "proto": "all" },
+        { "direction": "ingress", "action": "drop", "proto": "all" }
+      ]
+    },
+    {
+      "id": "expose-decoy",
+      "version": 1,
+      "target_kind": "container",
+      "rules": [
+        { "direction": "ingress", "action": "allow", "proto": "tcp", "port": 22 },
+        { "direction": "ingress", "action": "allow", "proto": "tcp", "port": 8080 },
+        { "direction": "ingress", "action": "drop", "proto": "all" },
+        { "direction": "egress", "action": "allow", "proto": "all" }
+      ]
+    }
+  ]
+}

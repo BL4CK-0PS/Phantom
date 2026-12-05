@@ -40,18 +40,33 @@ If Sysmon runs on the same VM as the honeypot container, it also sees the honeyp
    ```
 4. Check it works: run `curl -m 3 https://example.com` on the host, then confirm a ProcessCreate (ID 1) and NetworkConnect (ID 3) event in syslog (`sysmonLogView` makes them readable).
 
-## Adapter
+## Transport & Adapter (`crates/phantom-sensor-sysmon`)
 
-Sysmon for Linux writes each event to syslog as an XML `<Event>` document.
+Because `phantom-ingestion::process_line` parses every tailed line as JSON before calling `Adapter::normalize`, raw Sysmon syslog+XML lines are wrapped into a JSON envelope by rsyslog on the lab VM (`sensors/sysmon/deploy/rsyslog-sysmon.conf`):
+
+```json
+{"timestamp":"2026-12-04T06:00:10+00:00","host":"lab-app-01","program":"sysmon","raw":"Dec  4 06:00:10 lab-app-01 sysmon: <Event>...</Event>"}
+```
+
+Configure `PHANTOM_SOURCES` with format `sysmon-json`:
+
+```text
+sysmon-lab-app-01=sysmon:sysmon-json:/var/log/phantom/sysmon.jsonl
+```
+
+Reference deployment config lives in `sensors/sysmon/deploy/config.xml` and `sensors/sysmon/deploy/rsyslog-sysmon.conf`.
 
 | Event ID | PHANTOM `event_type` | Fields used |
 |---:|---|---|
 | 1 | `process_start` | `ProcessGuid`, `ProcessId`, `Image`, `CommandLine`, `User`, `ParentProcessGuid` |
-| 5 | `process_end` | `ProcessGuid`, `ProcessId`, `Image` |
 | 3 | `network_connection` | `ProcessGuid`, `SourceIp`, `SourcePort`, `DestinationIp`, `DestinationPort`, `Protocol` |
+| 5 | `process_end` | `ProcessGuid`, `ProcessId`, `Image` |
 
-- Read only lines from the `sysmon` program; parse the XML with a real XML parser, not regex.
-- `ProcessGuid` → `process.guid`; `ParentProcessGuid` goes in `data` so the UI can draw a process tree.
-- Dedup key: `Computer` + `EventRecordID` from the `<System>` block.
-- Health: last event time per host.
-- Fixtures: one event each of IDs 1, 3 and 5 from the same process.
+- Reads lines from `sysmon` / `sysmonforlinux` (both RFC 3164 and RFC 5424 syslog prefixes, plus standalone `<Event>` XML); non-Sysmon messages return `Ok(vec![])`.
+- Parses `<Event>` XML with `quick-xml` (supporting UTF-8 BOM, XML declarations, CDATA, and XML entities), never regex.
+- Extracts executable basenames across both POSIX `/` and Windows `\` separators.
+- Validates `EventID`, `Computer`, `EventRecordID`, `UtcTime` (assumed UTC per Sysmon spec, or `TimeCreated/@SystemTime`), `ProcessId` (`i64`), and `IpAddr`/`u16` ports on Event ID 3; unmapped Event IDs and malformed records are quarantined.
+- `ProcessGuid` → `process.guid`; `ParentProcessGuid` goes in `data.parent_process_guid` so the UI can draw a process tree.
+- Dedup key: `dedup_key(SensorKind::Sysmon, &[Computer, EventRecordID])`.
+- Health: `observe_health` reports latest Sysmon record timestamp and host (`Computer`); liveness/staleness is tracked by `phantom-worker`.
+- Fixtures (`tests/fixtures/sysmon/`): `sysmon.jsonl` (IDs 1, 3, 5 + non-Sysmon line), `duplicate.jsonl`, and `malformed.jsonl`.

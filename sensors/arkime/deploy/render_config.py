@@ -46,6 +46,24 @@ def _view_host(v):
     return "must be one address, not all interfaces" if ip.is_unspecified else None
 
 
+def _capture_net(v):
+    try:
+        net = ipaddress.ip_network(v, strict=True)
+    except ValueError:
+        return "must be a network in CIDR form with no host bits (e.g. 172.30.99.0/24)"
+    if net.prefixlen < 8:
+        return "is wider than /8; that would capture unrelated traffic"
+    return None
+
+
+def _max_file_size(v):
+    return None if re.fullmatch(r"[0-9]{1,3}", v) and 1 <= int(v) <= 100 else "must be a whole number of GB from 1 to 100"
+
+
+def _rotate_index(v):
+    return None if v in ("hourly", "daily", "weekly", "monthly") else "must be hourly, daily, weekly or monthly"
+
+
 def _secret(v):
     if len(v) < 16:
         return "must be at least 16 characters"
@@ -57,6 +75,9 @@ def _secret(v):
 RULES = {
     "ARKIME_SEARCH_URL": _search_url,
     "ARKIME_INTERFACE": _iface,
+    "ARKIME_CAPTURE_NET": _capture_net,
+    "ARKIME_MAX_FILE_SIZE_G": _max_file_size,
+    "ARKIME_ROTATE_INDEX": _rotate_index,
     "ARKIME_PCAP_DIR": _abs_path,
     "ARKIME_FREE_SPACE": _free_space,
     "ARKIME_VIEW_HOST": _view_host,

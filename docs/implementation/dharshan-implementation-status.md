@@ -1,5 +1,7 @@
 # Dharshan's components: implementation status
 
+> **Superseded for the latest pass (2026-12-05):** see [dharshan-implementation-completion-report.md](dharshan-implementation-completion-report.md), which adds the three firewall profiles, executor idempotency, read-back rollback and BlackSpider hook ordering, the Wazuh foreign-sensor guard and archive-rotation following, MISP lookup scope and hash lookups, and Arkime availability and config hardening. The table below is the 2026-12-04 state.
+
 **Branch:** `dharshan/final-integration` · **Updated:** 2026-12-04 · Evidence: [dharshan-final-verification-report.md](dharshan-final-verification-report.md) · Earlier audits: [repository audit](dharshan-repository-audit.md), [integration audit](dharshan-integration-audit.md).
 
 Status values: `planned`, `in_progress`, `implemented`, `verified`, `blocked_pending_contract`. `verified` means a repeatable test in this repository demonstrates it; the "Kind" column says what that test exercises.

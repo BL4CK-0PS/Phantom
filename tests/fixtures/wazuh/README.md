@@ -16,5 +16,6 @@ Replace them with lines recorded from the lab's real manager (architecture
 | `syscheck.jsonl` | File-integrity change on the decoy share |
 | `host-alert.jsonl` | Ordinary sshd authentication-failure alert |
 | `egress-drop.jsonl` | `BLACKSPIDER_EGRESS_DROP` line (ownership undecided: must be quarantined) |
+| `foreign-sensors.jsonl` | A Suricata alert (group `suricata`, location `eve.json`), a Sysmon alert (group `sysmon`) and an alert read from a Sysmon log path: all must be quarantined (Wazuh must not forward other sensors) |
 | `malformed.jsonl` | Broken JSON, non-object, missing id, bad timestamp, bad IP |
 | `duplicate.jsonl` | The same alert twice (same `id`) |

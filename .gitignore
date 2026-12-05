@@ -2,7 +2,11 @@
 .ruff_cache/
 .env
 .env.*
+!.env.example
 # Dharshan sensor components
 sensors/target/
 *.local.env
 sensors/arkime/deploy/config.ini
+__pycache__/
+
+.run/

@@ -189,3 +189,20 @@ fn duplicates_share_a_key_and_rule_ids_are_configurable() {
     assert!(WazuhAdapter::with_firewall_rules(Vec::<String>::new()).is_err());
     assert!(WazuhAdapter::with_firewall_rules(["1; rm".to_owned()]).is_err());
 }
+
+#[test]
+fn suricata_and_sysmon_alerts_are_never_forwarded_through_wazuh() {
+    let out = run("foreign-sensors.jsonl");
+    assert_eq!(out.len(), 3);
+    for o in &out {
+        match o {
+            LineOutcome::Quarantined { reason, .. } => assert!(
+                reason.contains("own adapter"),
+                "unexpected reason: {reason}"
+            ),
+            LineOutcome::Accepted { .. } => {
+                panic!("another sensor's alert was accepted through Wazuh")
+            }
+        }
+    }
+}

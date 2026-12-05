@@ -54,6 +54,13 @@ expect_exit "plan is the default command"     0 "$SCRIPT" --config firewall.env.
 expect_contains "  default is plan"           "PLAN ONLY"
 expect_absent  "  no outbound lockdown by default" "deny outgoing"
 expect_exit "plan refuses an invalid config"  2 "$SCRIPT" plan --config $F/invalid.env
+expect_exit "extra decoy port plans"          0 "$SCRIPT" plan --config $F/extra-decoy-ports.env
+expect_contains "  extra decoy port from SIM_NET only" "-s 198.51.100.0/24 -p tcp -m conntrack --ctorigdstport 8080 -j RETURN"
+expect_contains "  chain still ends with DROP" "iptables -A PHANTOM_DOCKER_IN -j DROP"
+expect_exit "bad extra decoy ports rejected"  2 "$SCRIPT" validate --config $F/extra-decoy-ports-bad.env
+expect_contains "  refuses the admin SSH port" "must not repeat the admin, API, decoy or Wazuh ports: 22"
+expect_contains "  refuses a Wazuh agent port" "must not repeat the admin, API, decoy or Wazuh ports: 1514"
+expect_contains "  refuses a non-port"        "DECOY_EXTRA_PORTS entry is not a port: 80x"
 
 # --- guards (non-root runs must refuse before changing anything)
 if (( EUID != 0 )); then

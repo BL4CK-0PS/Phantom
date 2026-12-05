@@ -1,0 +1,24 @@
+<!--
+  PHANTOM Sysmon for Linux configuration
+  Owner: Amirtha (docs/sensors/sysmon.md, architecture §19 item 13: Linux lab hosts default)
+  Deploy ONLY on non-honeypot synthetic lab hosts (BlackSpider already traces honeypot commands).
+  Verify `schemaversion` against the installed `sysmonforlinux` binary (`sysmon -s`).
+-->
+<Sysmon schemaversion="4.81">
+  <EventFiltering>
+    <!-- Event ID 1: Process creation (with ProcessGuid and ParentProcessGuid for process tree) -->
+    <RuleGroup name="phantom_process_create" groupRelation="or">
+      <ProcessCreate onmatch="exclude" />
+    </RuleGroup>
+
+    <!-- Event ID 5: Process termination -->
+    <RuleGroup name="phantom_process_terminate" groupRelation="or">
+      <ProcessTerminate onmatch="exclude" />
+    </RuleGroup>
+
+    <!-- Event ID 3: Network connection initiated/accepted by non-honeypot lab hosts -->
+    <RuleGroup name="phantom_network_connect" groupRelation="or">
+      <NetworkConnect onmatch="exclude" />
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

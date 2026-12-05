@@ -52,4 +52,8 @@ Arkime is the heaviest component: it needs its own OpenSearch or Elasticsearch n
 
 - Builder: `crates/phantom-arkime` (link format, Community ID validation, ±window). Worker step: `apps/phantom-worker/src/intel.rs`, enabled only when `PHANTOM_ARKIME_BASE_URL` is set, so no reference is written where no Arkime is deployed.
 - `pcap_refs` holds one row per flow (overlapping windows are widened). `GET /api/v1/events/{id}/pcap` returns it; the frontend builds the link from it.
-- Config template and renderer: `sensors/arkime/deploy/`.
+- Config template and renderer: `sensors/arkime/deploy/` (`render_config.py` validates every value and writes mode 600). Adds `bpf=net <ARKIME_CAPTURE_NET>` so only the honeynet is captured, `maxFileSizeG`, `rotateIndex`, `dropUser`/`dropGroup`, and `authMode=digest` (no anonymous viewer).
+- **Retention.** PCAP: `freeSpaceG` deletes the oldest files first. Sessions: expire old indices daily, for example `/opt/arkime/db/db.pl http://127.0.0.1:9200 expire daily 7` from cron. Set `PHANTOM_ARKIME_RETENTION_HOURS` to match.
+- **Missing or expired sessions.** `phantom_arkime::availability` classifies a reference as `pending` (window still open), `retained`, `possibly_expired` (older than the stated retention) or `unknown` (no retention stated: "packets may not be available"). It is not yet returned by `GET /events/{id}/pcap`, whose response shape is Kishanth's and Amirtha's contract (see the completion report, decision D10).
+- Health: `sensors/arkime/deploy/health.sh` (services active, free space against the floor, newest PCAP age; read-only).
+- Not verified against a real Arkime: the `communityId` expression and `startTime`/`stopTime` parameters follow the documented format only.

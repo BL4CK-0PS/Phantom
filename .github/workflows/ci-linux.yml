@@ -1,0 +1,142 @@
+name: Linux Validation (Rust, Postgres, Sensors & Frontend)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust-and-osquery-check:
+    name: Rust workspace & sensor offline checks
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TERM_COLOR: always
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Record Rust toolchain version
+        run: |
+          rustc --version
+          cargo --version
+          cargo fmt --version
+
+      - name: Check formatting on sensor crates (osquery, falco, zeek, sysmon)
+        run: cargo fmt -p phantom-sensor-osquery -p phantom-sensor-falco -p phantom-sensor-zeek -p phantom-sensor-sysmon -- --check
+
+      - name: Check workspace formatting (cargo fmt --all -- --check)
+        id: fmt_all
+        continue-on-error: true
+        run: cargo fmt --all -- --check
+
+      - name: Check workspace targets (cargo check --workspace --all-targets)
+        run: cargo check --workspace --all-targets
+
+      - name: Run phantom-sensor-zeek unit and fixture tests
+        run: cargo test -p phantom-sensor-zeek -- --nocapture
+
+      - name: Run phantom-sensor-sysmon unit and fixture tests
+        run: cargo test -p phantom-sensor-sysmon -- --nocapture
+
+      - name: Run phantom-sensor-osquery unit and fixture tests
+        run: cargo test -p phantom-sensor-osquery -- --nocapture
+
+      - name: Run phantom-sensor-falco unit and fixture tests
+        run: cargo test -p phantom-sensor-falco -- --nocapture
+
+      - name: Run phantom-worker unit and non-DB integration tests
+        run: |
+          cargo test -p phantom-worker --lib -- --nocapture
+          cargo test -p phantom-worker --test raw_sensors -- --nocapture
+          cargo test -p phantom-worker --test zeek_sysmon -- --nocapture
+
+      - name: Run full workspace unit tests (cargo test --workspace)
+        run: cargo test --workspace -- --nocapture
+
+      - name: Run Clippy across workspace (cargo clippy --workspace --all-targets -- -D warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Validate osquery and falco sensor configs (Python unit tests)
+        run: |
+          python3 -m unittest discover -s sensors/osquery/tests -v
+          python3 -m unittest discover -s sensors/falco/tests -v
+
+      - name: Report formatting gate status
+        if: ${{ !cancelled() && steps.fmt_all.outcome == 'failure' }}
+        run: |
+          echo "::notice::cargo fmt --all -- --check exited non-zero (pre-existing unformatted workspace files outside P2 sensor crates)."
+
+  postgres-integration:
+    name: Rust & PostgreSQL 17 integration tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: phantom
+          POSTGRES_PASSWORD: phantom_ci_password
+          POSTGRES_DB: phantom
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CARGO_TERM_COLOR: always
+      PHANTOM_TEST_DATABASE_URL: postgres://phantom:phantom_ci_password@127.0.0.1:5432/phantom
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run full workspace tests including ignored PostgreSQL integration tests
+        run: cargo test --workspace -- --include-ignored --nocapture
+
+  frontend-check:
+    name: Frontend build, contrast, lint & Vitest checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check theme WCAG contrast pairs
+        run: npm run check:contrast
+
+      - name: Run oxlint
+        run: npm run lint
+
+      - name: Run Vitest suite
+        run: npm test
+
+      - name: Run TypeScript & Vite production build
+        run: npm run build

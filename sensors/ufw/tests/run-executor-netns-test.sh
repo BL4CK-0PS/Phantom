@@ -25,7 +25,7 @@ iptables -S | grep -q -- '-j ACCEPT' && echo "ACCEPT-FOUND" || echo "NO-ACCEPT-R
 INNER
 ) || { echo "$OUT"; echo "FAIL  executor real-iptables test"; exit 1; }
 echo "$OUT"
-if grep -q REAL-IPTABLES-OK <<<"$OUT" && grep -q BLACKSPIDER-CHAIN-UNTOUCHED <<<"$OUT" && grep -q NO-ACCEPT-RULES <<<"$OUT"; then
+if grep -q REAL-IPTABLES-OK <<<"$OUT" && grep -q SHIPPED-PROFILES-OK <<<"$OUT" && grep -q BLACKSPIDER-CHAIN-UNTOUCHED <<<"$OUT" && grep -q NO-ACCEPT-RULES <<<"$OUT"; then
   echo "executor netns test: PASS"
 else
   echo "executor netns test: FAIL"

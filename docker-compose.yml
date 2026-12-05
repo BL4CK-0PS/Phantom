@@ -1,0 +1,101 @@
+# PHANTOM core stack: PostgreSQL, phantom-api, phantom-worker, and frontend UI.
+#
+# Quick start:
+#   cp .env.example .env   # set PHANTOM_DB_PASSWORD
+#   docker compose up --build -d
+#   docker compose exec -T phantom-api phantom-api create-user admin admin <<< 'your-strong-password'
+
+services:
+  phantom-db:
+    image: postgres:17-alpine
+    container_name: phantom-db
+    environment:
+      POSTGRES_USER: phantom
+      POSTGRES_DB: phantom
+      POSTGRES_PASSWORD: ${PHANTOM_DB_PASSWORD:?Set PHANTOM_DB_PASSWORD in .env}
+    volumes:
+      - phantom_pgdata:/var/lib/postgresql/data
+    networks:
+      - phantom-internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U phantom -d phantom"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  phantom-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: phantom-api
+    depends_on:
+      phantom-db:
+        condition: service_healthy
+    command: ["phantom-api", "serve"]
+    environment:
+      PHANTOM_DATABASE_URL: postgres://phantom:${PHANTOM_DB_PASSWORD}@phantom-db:5432/phantom
+      PHANTOM_BIND: 0.0.0.0:8080
+      PHANTOM_INSECURE_COOKIE: ${PHANTOM_INSECURE_COOKIE:-1}
+      PHANTOM_ALLOWED_ORIGIN: ${PHANTOM_ALLOWED_ORIGIN:-}
+      RUST_LOG: ${RUST_LOG:-info,tower_http=info}
+    networks:
+      - phantom-internal
+      - phantom-web
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    restart: unless-stopped
+
+  phantom-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: phantom-worker
+    depends_on:
+      phantom-db:
+        condition: service_healthy
+    command: ["phantom-worker"]
+    environment:
+      PHANTOM_DATABASE_URL: postgres://phantom:${PHANTOM_DB_PASSWORD}@phantom-db:5432/phantom
+      PHANTOM_SOURCES: ${PHANTOM_SOURCES:-blackspider-01=blackspider:blackspider-jsonl:/sensors/blackspider/command_telemetry.jsonl}
+      PHANTOM_WORKER_INTERVAL_MS: ${PHANTOM_WORKER_INTERVAL_MS:-1000}
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - ${BLACKSPIDER_OUTPUT_DIR:-../Blackspider/agent_output}:/sensors/blackspider:ro
+    networks:
+      - phantom-internal
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    restart: unless-stopped
+
+  phantom-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: phantom-frontend
+    depends_on:
+      - phantom-api
+    ports:
+      - "${PHANTOM_BIND_IP:-127.0.0.1}:${PHANTOM_HTTP_PORT:-8080}:80"
+    networks:
+      - phantom-web
+    restart: unless-stopped
+
+networks:
+  phantom-internal:
+    internal: true
+  phantom-web:
+    driver: bridge
+
+volumes:
+  phantom_pgdata:

@@ -14,13 +14,16 @@ cd "$(dirname "$0")/.."
 IMAGE=phantom-ufw-test:local
 NAME=phantom-ufw-test-$$
 
-# Host networking for the build only (apt needs DNS); the test container below
-# gets its own network namespace.
+# Built only when missing (set PHANTOM_UFW_TEST_REBUILD=1 to force), so a run
+# never downloads packages unexpectedly. Host networking for the build only
+# (apt needs DNS); the test container below gets its own network namespace.
+if [[ ${PHANTOM_UFW_TEST_REBUILD:-0} == 1 ]] || ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
 docker build --network host -q -t "$IMAGE" -f - . >/dev/null <<'EOF'
 FROM ubuntu:24.04
 RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ufw iptables iproute2 netcat-openbsd >/dev/null \
  && rm -rf /var/lib/apt/lists/*
 EOF
+fi
 
 # shellcheck disable=SC2329  # invoked by trap
 cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }

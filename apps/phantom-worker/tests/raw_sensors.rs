@@ -319,3 +319,186 @@ fn health_rules_cover_ok_degraded_down_unknown_and_stale() {
         SensorStatus::Degraded
     );
 }
+
+#[test]
+fn osquery_source_builds_and_processes_fixtures_without_affecting_other_sources() {
+    let tail = |offset: u64, text: &str| phantom_ingestion::TailLine {
+        offset,
+        text: text.to_owned(),
+        oversized: false,
+    };
+    let sources = build_sources(vec![
+        src(
+            "suricata-01",
+            SensorKind::Suricata,
+            SourceFormat::SuricataEve,
+            PathBuf::from("/var/log/suricata/eve.json"),
+        ),
+        src(
+            "osquery-01",
+            SensorKind::Osquery,
+            SourceFormat::OsqueryResults,
+            PathBuf::from("/var/log/osquery/osqueryd.results.log"),
+        ),
+    ]);
+    assert_eq!(sources.len(), 2);
+    assert_eq!(sources[1].config.kind, SensorKind::Osquery);
+
+    let dup_lines: Vec<_> = fixture("osquery/duplicate.jsonl")
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(dup_lines.len(), 2);
+    let t0 = tail(0, &dup_lines[0]);
+    let t1 = tail(1, &dup_lines[1]);
+    let phantom_ingestion::LineOutcome::Accepted {
+        raw: r1,
+        events: e1,
+        ..
+    } = phantom_ingestion::process_line(
+        sources[1].adapter.as_ref(),
+        "osquery-01",
+        "osqueryd.results.log",
+        &t0,
+    )
+    else {
+        panic!("expected accepted");
+    };
+    assert_eq!(r1.sensor_id, "osquery-01");
+    assert_eq!(r1.source_file, "osqueryd.results.log");
+    assert_eq!(r1.source_offset, 0);
+    let phantom_ingestion::LineOutcome::Accepted { events: e2, .. } =
+        phantom_ingestion::process_line(
+            sources[1].adapter.as_ref(),
+            "osquery-01",
+            "osqueryd.results.log",
+            &t1,
+        )
+    else {
+        panic!("expected accepted");
+    };
+    assert_eq!(e1[0].dedup_key, e2[0].dedup_key);
+
+    let unsup = fixture("osquery/iptables-unsupported.jsonl");
+    let line = unsup.lines().find(|l| !l.trim().is_empty()).expect("line");
+    let t_unsup = tail(0, line);
+    assert!(matches!(
+        phantom_ingestion::process_line(
+            sources[1].adapter.as_ref(),
+            "osquery-01",
+            "osqueryd.results.log",
+            &t_unsup,
+        ),
+        phantom_ingestion::LineOutcome::Quarantined { .. }
+    ));
+}
+
+#[test]
+fn falco_source_builds_and_processes_fixtures_without_affecting_other_sources() {
+    let tail = |offset: u64, text: &str| phantom_ingestion::TailLine {
+        offset,
+        text: text.to_owned(),
+        oversized: false,
+    };
+    let sources = build_sources(vec![
+        src(
+            "suricata-01",
+            SensorKind::Suricata,
+            SourceFormat::SuricataEve,
+            PathBuf::from("/var/log/suricata/eve.json"),
+        ),
+        src(
+            "osquery-01",
+            SensorKind::Osquery,
+            SourceFormat::OsqueryResults,
+            PathBuf::from("/var/log/osquery/osqueryd.results.log"),
+        ),
+        src(
+            "falco-01",
+            SensorKind::Falco,
+            SourceFormat::FalcoJson,
+            PathBuf::from("/var/log/falco/events.json"),
+        ),
+    ]);
+    assert_eq!(sources.len(), 3);
+    assert_eq!(sources[2].config.kind, SensorKind::Falco);
+
+    let shell = fixture("falco/shell-non-honeypot.jsonl");
+    let shell_line = shell.lines().find(|l| !l.trim().is_empty()).expect("line");
+    let t_shell = tail(0, shell_line);
+    let phantom_ingestion::LineOutcome::Accepted {
+        raw: r_shell,
+        events: e_shell,
+        ..
+    } = phantom_ingestion::process_line(
+        sources[2].adapter.as_ref(),
+        "falco-01",
+        "events.json",
+        &t_shell,
+    )
+    else {
+        panic!("expected accepted falco shell event");
+    };
+    assert_eq!(r_shell.sensor_id, "falco-01");
+    assert_eq!(r_shell.source_file, "events.json");
+    assert_eq!(r_shell.source_offset, 0);
+    assert_eq!(e_shell.len(), 1);
+    assert_eq!(
+        e_shell[0].event_type,
+        phantom_domain::EventType::RuntimeAlert
+    );
+    assert_eq!(
+        e_shell[0].evidence_type,
+        phantom_domain::EvidenceType::Observed
+    );
+
+    let dup_lines: Vec<_> = fixture("falco/duplicate.jsonl")
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(dup_lines.len(), 2);
+    let t0 = tail(0, &dup_lines[0]);
+    let t1 = tail(1, &dup_lines[1]);
+    let phantom_ingestion::LineOutcome::Accepted { events: d1, .. } =
+        phantom_ingestion::process_line(
+            sources[2].adapter.as_ref(),
+            "falco-01",
+            "events.json",
+            &t0,
+        )
+    else {
+        panic!("expected accepted");
+    };
+    let phantom_ingestion::LineOutcome::Accepted { events: d2, .. } =
+        phantom_ingestion::process_line(
+            sources[2].adapter.as_ref(),
+            "falco-01",
+            "events.json",
+            &t1,
+        )
+    else {
+        panic!("expected accepted");
+    };
+    assert_eq!(d1[0].dedup_key, d2[0].dedup_key);
+
+    for bad_file in ["falco/unsupported.jsonl", "falco/malformed.jsonl"] {
+        let content = fixture(bad_file);
+        for (idx, bad_line) in content.lines().filter(|l| !l.trim().is_empty()).enumerate() {
+            let t_bad = tail(idx as u64, bad_line);
+            assert!(
+                matches!(
+                    phantom_ingestion::process_line(
+                        sources[2].adapter.as_ref(),
+                        "falco-01",
+                        "events.json",
+                        &t_bad,
+                    ),
+                    phantom_ingestion::LineOutcome::Quarantined { .. }
+                ),
+                "{bad_file} line {idx} should be quarantined"
+            );
+        }
+    }
+}

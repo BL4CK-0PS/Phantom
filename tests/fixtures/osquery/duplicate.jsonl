@@ -1,0 +1,2 @@
+{"name":"listening_ports","hostIdentifier":"lab-vm-01","calendarTime":"Fri Dec  4 06:00:01 2026 UTC","unixTime":1796364001,"epoch":0,"counter":0,"action":"added","columns":{"address":"0.0.0.0","family":"2","pid":"2410","port":"2222","process_name":"python3","protocol":"6"}}
+{"name":"listening_ports","hostIdentifier":"lab-vm-01","calendarTime":"Fri Dec  4 06:00:01 2026 UTC","unixTime":1796364001,"epoch":0,"counter":0,"action":"added","columns":{"address":"0.0.0.0","family":"2","pid":"2410","port":"2222","process_name":"python3","protocol":"6"}}

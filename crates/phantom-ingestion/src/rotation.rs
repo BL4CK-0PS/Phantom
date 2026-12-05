@@ -13,8 +13,12 @@
 //!   or `<file>-<suffix>`. Compressed copies (`.gz`, `.xz`, `.bz2`, `.zst`) are
 //!   not read. If no uncompressed copy with the identity exists, behaviour falls
 //!   back to `read_new_lines` and the batch reports `Replaced` or `Truncated`.
-//! * Wazuh moves `alerts.json` into `logs/alerts/<year>/<month>/` and compresses
-//!   it; that layout is not followed here (see sensors/wazuh/README.md).
+//! * Wazuh's own rotation moves `alerts.json` to
+//!   `alerts/<year>/<Mon>/ossec-alerts-<DD>.json`. That copy is found too (the two
+//!   newest year directories are searched), but only while it is uncompressed:
+//!   set `monitord.compress=0` on the manager
+//!   (sensors/wazuh/deploy/manager/local_internal_options.conf), otherwise lines
+//!   written just before midnight can still be lost and the batch reports `Replaced`.
 
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom};
@@ -119,7 +123,34 @@ fn wait(cursor: &Cursor) -> ReadBatch {
     }
 }
 
-/// An uncompressed sibling `<name>.<x>` / `<name>-<x>` whose first line matches `identity`.
+/// Returns true if `candidate` is an uncompressed sibling rotated copy of `name`
+/// (`<name>.<x>`, `<name>-<x>`, `<stem>.<x>.<ext>`, or `<stem>-<x>.<ext>`).
+fn is_rotated_sibling(name: &str, candidate: &str) -> bool {
+    if COMPRESSED.iter().any(|c| candidate.ends_with(c)) {
+        return false;
+    }
+    if let Some(rest) = candidate.strip_prefix(name) {
+        return (rest.starts_with('.') || rest.starts_with('-')) && rest.len() > 1;
+    }
+    let Some((stem, ext)) = name.rsplit_once('.') else {
+        return false;
+    };
+    if stem.is_empty() || ext.is_empty() {
+        return false;
+    }
+    let Some(body) = candidate
+        .strip_suffix(ext)
+        .and_then(|s| s.strip_suffix('.'))
+    else {
+        return false;
+    };
+    let Some(mid) = body.strip_prefix(stem) else {
+        return false;
+    };
+    (mid.starts_with('.') || mid.starts_with('-')) && mid.len() > 1
+}
+
+/// An uncompressed rotated sibling whose first line matches `identity`.
 fn find_rotated(path: &Path, identity: &str) -> io::Result<Option<PathBuf>> {
     let (Some(dir), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str())) else {
         return Ok(None);
@@ -139,15 +170,66 @@ fn find_rotated(path: &Path, identity: &str) -> io::Result<Option<PathBuf>> {
         .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
         .filter_map(|e| {
             let n = e.file_name().into_string().ok()?;
-            let rest = n.strip_prefix(name)?;
-            let rotated = (rest.starts_with('.') || rest.starts_with('-')) && rest.len() > 1;
-            (rotated && !COMPRESSED.iter().any(|c| n.ends_with(c))).then(|| e.path())
+            is_rotated_sibling(name, &n).then(|| e.path())
         })
         .collect();
     candidates.sort();
     for c in candidates {
         if identity_of(&c)? == identity {
             return Ok(Some(c));
+        }
+    }
+    find_wazuh_archived(dir, name, identity)
+}
+
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/// Wazuh's layout: `alerts.json` → `<dir>/<YYYY>/<Mon>/ossec-alerts-<DD>.json`
+/// (also `.log`). Only uncompressed copies whose identity matches are returned.
+fn find_wazuh_archived(dir: &Path, name: &str, identity: &str) -> io::Result<Option<PathBuf>> {
+    let Some(ext) = name.strip_prefix("alerts.") else {
+        return Ok(None);
+    };
+    if ext != "json" && ext != "log" {
+        return Ok(None);
+    }
+    let list = |d: &Path| -> io::Result<Vec<(String, PathBuf)>> {
+        match fs::read_dir(d) {
+            Ok(entries) => Ok(entries
+                .filter_map(Result::ok)
+                .filter_map(|e| Some((e.file_name().into_string().ok()?, e.path())))
+                .collect()),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(Vec::new()),
+            Err(e) => Err(e),
+        }
+    };
+    let mut years: Vec<(String, PathBuf)> = list(dir)?
+        .into_iter()
+        .filter(|(n, p)| n.len() == 4 && n.bytes().all(|b| b.is_ascii_digit()) && p.is_dir())
+        .collect();
+    years.sort_by(|a, b| b.0.cmp(&a.0)); // newest first; rotation is at most a day old
+    for (_, year) in years.into_iter().take(2) {
+        let mut months: Vec<(usize, PathBuf)> = list(&year)?
+            .into_iter()
+            .filter_map(|(n, p)| Some((MONTHS.iter().position(|m| *m == n)?, p)))
+            .filter(|(_, p)| p.is_dir())
+            .collect();
+        months.sort_by_key(|m| std::cmp::Reverse(m.0));
+        for (_, month) in months {
+            let mut files: Vec<(String, PathBuf)> = list(&month)?
+                .into_iter()
+                .filter(|(n, p)| {
+                    n.starts_with("ossec-alerts-") && n.ends_with(&format!(".{ext}")) && p.is_file()
+                })
+                .collect();
+            files.sort_by(|a, b| b.0.cmp(&a.0));
+            for (_, f) in files {
+                if identity_of(&f)? == identity {
+                    return Ok(Some(f));
+                }
+            }
         }
     }
     Ok(None)
@@ -294,6 +376,25 @@ mod tests {
     }
 
     #[test]
+    fn wazuh_archive_rotation_is_drained_before_the_new_file() {
+        let d = tempfile::tempdir().expect("tmp");
+        let dir = d.path();
+        let p = dir.join("alerts.json");
+        write(&p, "{\"id\":\"1\"}\n");
+        let mut cursor = Cursor::default();
+        assert_eq!(drain(&p, &mut cursor), ["{\"id\":\"1\"}"]);
+        // Lines written just before midnight, then Wazuh's rotation.
+        append(&p, "{\"id\":\"2\"}\n");
+        let archive = dir.join("2026").join("Dec");
+        fs::create_dir_all(&archive).expect("mkdir");
+        // An older, unrelated archive file must be ignored.
+        write(&archive.join("ossec-alerts-03.json"), "{\"id\":\"old\"}\n");
+        fs::rename(&p, archive.join("ossec-alerts-04.json")).expect("rotate");
+        write(&p, "{\"id\":\"3\"}\n");
+        assert_eq!(drain(&p, &mut cursor), ["{\"id\":\"2\"}", "{\"id\":\"3\"}"]);
+    }
+
+    #[test]
     fn missing_file_is_not_found_and_unrelated_siblings_are_ignored() {
         let d = tempfile::tempdir().expect("tmp");
         let p = d.path().join("eve.json");
@@ -304,5 +405,18 @@ mod tests {
                 .kind(),
             ErrorKind::NotFound
         );
+    }
+
+    #[test]
+    fn stem_prefixed_zeek_rotation_drains_rotated_file_first() {
+        let d = tempfile::tempdir().expect("tmp");
+        let p = d.path().join("conn.log");
+        write(&p, "1\n");
+        let mut c = Cursor::default();
+        assert_eq!(drain(&p, &mut c), ["1"]);
+        append(&p, "2\n");
+        fs::rename(&p, d.path().join("conn.2026-12-04-05-00-00.log")).expect("rotate");
+        write(&p, "3\n");
+        assert_eq!(drain(&p, &mut c), ["2", "3"]);
     }
 }

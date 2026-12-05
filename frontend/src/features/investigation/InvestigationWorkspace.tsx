@@ -2,6 +2,8 @@ import type {
   Enrichment,
   Investigation,
   InvestigationGraph,
+  InvestigationSummaryItem,
+  PcapRef,
   PhantomEvent,
   RiskAssessment,
   SensorHealth,
@@ -22,6 +24,9 @@ export type WorkspaceStatus = 'ready' | 'loading' | 'empty';
 export interface InvestigationWorkspaceProps {
   status: WorkspaceStatus;
   investigation?: Investigation | null;
+  /** Optional list of investigations for live case switching. */
+  investigations?: InvestigationSummaryItem[];
+  onSelectInvestigation?: (investigationId: string) => void;
   /** Timeline order as supplied by `GET /investigations/{id}/evidence`. */
   events: PhantomEvent[];
   graph: InvestigationGraph;
@@ -30,10 +35,18 @@ export interface InvestigationWorkspaceProps {
   risk?: RiskAssessment | null;
   /** Enrichment for the selected event, if fetched. Context only. */
   enrichment?: Enrichment | null;
+  /** Arkime PCAP reference for the selected event (`GET /events/{id}/pcap`). */
+  pcapRef?: PcapRef | null;
+  pcapLoading?: boolean;
+  arkimeBaseUrl?: string;
   selectedEventId?: string;
+  selectedNodeId?: string;
   selectedEdgeId?: string;
   onSelectEvent: (eventId: string) => void;
+  onSelectNode?: (nodeId: string) => void;
   onSelectEdge: (edgeId: string) => void;
+  onClearSelection?: () => void;
+  onOpenReports?: () => void;
 }
 
 const EMPTY_GRAPH: InvestigationGraph = { nodes: [], edges: [] };
@@ -48,15 +61,24 @@ const EMPTY_GRAPH: InvestigationGraph = { nodes: [], edges: [] };
 export function InvestigationWorkspace({
   status,
   investigation,
+  investigations,
+  onSelectInvestigation,
   events,
   graph,
   sensors,
   risk,
   enrichment,
+  pcapRef,
+  pcapLoading,
+  arkimeBaseUrl,
   selectedEventId,
+  selectedNodeId,
   selectedEdgeId,
   onSelectEvent,
+  onSelectNode,
   onSelectEdge,
+  onClearSelection,
+  onOpenReports,
 }: InvestigationWorkspaceProps) {
   const loading = status === 'loading';
 
@@ -104,6 +126,39 @@ export function InvestigationWorkspace({
             )}
           </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          {investigations && investigations.length > 1 && onSelectInvestigation ? (
+            <label className="text-text-muted flex items-center gap-1.5 text-xs">
+              <span>Case</span>
+              <select
+                aria-label="Select active investigation"
+                className="border-border-subtle bg-surface-raised text-text rounded border px-2 py-0.5 text-xs"
+                value={investigation?.id ?? ''}
+                onChange={(e) => onSelectInvestigation(e.target.value)}
+              >
+                {investigations.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.title} ({item.status})
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {investigation ? (
+            <span className="border-border-subtle rounded border px-2 py-0.5 text-xs">
+              <span className="text-text-muted">Status: </span>
+              {investigation.status === 'open' ? 'Open' : 'Closed'}
+            </span>
+          ) : null}
+          {onOpenReports && investigation ? (
+            <button
+              type="button"
+              className="border-border-subtle hover:border-border rounded border px-2 py-0.5 text-xs font-medium"
+              onClick={onOpenReports}
+            >
+              View report
+            </button>
+          ) : null}
           {sensors.length > 0 ? (
             <ul className="flex flex-wrap items-center gap-2" aria-label="Sensor health">
               {sensors.map((sensor) => (
@@ -121,6 +176,7 @@ export function InvestigationWorkspace({
             </ul>
           ) : null}
         </div>
+        </div>
       </header>
 
       <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto pb-1 lg:grid-cols-[minmax(17rem,20rem)_minmax(24rem,1fr)_minmax(20rem,23rem)] lg:overflow-hidden">
@@ -128,7 +184,7 @@ export function InvestigationWorkspace({
           title="Timeline"
           headingId="timeline-heading"
           scroll
-          className="max-h-[26rem] lg:max-h-none"
+          className="max-h-[26rem] lg:sticky lg:top-3 lg:max-h-[calc(100vh-11rem)] lg:self-start"
           action={
             <span className="text-text-muted text-[0.6875rem]">
               {loading ? 'Loading' : `${events.length} event${events.length === 1 ? '' : 's'}`}
@@ -154,7 +210,7 @@ export function InvestigationWorkspace({
         <Panel
           title="Evidence graph"
           headingId="graph-heading"
-          className="h-[26rem] lg:h-auto"
+          className="min-h-[28rem] overflow-hidden lg:sticky lg:top-3 lg:h-[calc(100vh-11rem)] lg:max-h-[44rem] lg:min-h-[26rem] lg:self-start"
           action={
             <span className="text-text-muted text-[0.6875rem]">
               Shapes and labels identify nodes
@@ -171,9 +227,12 @@ export function InvestigationWorkspace({
             <EvidenceGraph
               graph={graph.nodes.length > 0 ? graph : EMPTY_GRAPH}
               selectedEventId={selectedEventId}
+              selectedNodeId={selectedNodeId}
               selectedEdgeId={selectedEdgeId}
               onSelectEvent={onSelectEvent}
+              onSelectNode={onSelectNode}
               onSelectEdge={onSelectEdge}
+              onClearSelection={onClearSelection}
             />
           )}
         </Panel>
@@ -220,9 +279,14 @@ export function InvestigationWorkspace({
                 events={events}
                 graph={graph}
                 enrichment={enrichment}
+                pcapRef={pcapRef}
+                pcapLoading={pcapLoading}
+                arkimeBaseUrl={arkimeBaseUrl}
                 selectedEventId={selectedEventId}
+                selectedNodeId={selectedNodeId}
                 selectedEdgeId={selectedEdgeId}
                 onSelectEvent={onSelectEvent}
+                onSelectNode={onSelectNode}
                 onSelectEdge={onSelectEdge}
               />
             )}

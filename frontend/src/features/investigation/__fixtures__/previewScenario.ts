@@ -243,9 +243,26 @@ const nodes: GraphNodeModel[] = [
     detail: 'Synthetic decoy host',
   },
   { id: 'identity_ssh', kind: 'identity', label: 'Attacker SSH identity' },
+  {
+    id: 'inv_01JQ8K3M4N5P6R7S8T9V0W1X30',
+    kind: 'investigation',
+    label: 'Credential access & egress case',
+    detail: 'Open investigation',
+  },
   { id: 'sensor_bs_01', kind: 'sensor', label: 'BlackSpider bs-01', status: 'ok' },
   { id: 'sensor_sr_01', kind: 'sensor', label: 'Suricata sr-01', status: 'degraded' },
   { id: 'sensor_zk_01', kind: 'sensor', label: 'Zeek zk-01', status: 'ok' },
+  {
+    id: 'pol_01JQ8K3M4N5P6R7S8T9V0W1P01',
+    kind: 'policy',
+    label: 'Isolate decoy on high risk egress',
+  },
+  {
+    id: 'exe_01JQ8K3M4N5P6R7S8T9V0W1E01',
+    kind: 'action',
+    label: 'apply_firewall_profile (isolate-host)',
+    actionStatus: 'success',
+  },
 ];
 
 const links: EvidenceLink[] = [
@@ -372,6 +389,39 @@ const links: EvidenceLink[] = [
     method: 'community_id',
     confidence: 0.97,
     supportingEventIds: ['evt_01JQ8K3M4N5P6R7S8T9V0W1X2J', 'evt_01JQ8K3M4N5P6R7S8T9V0W1X2K'],
+  },
+  {
+    id: 'lnk_session_investigation',
+    fromKind: 'session',
+    fromId: 'session_node',
+    toKind: 'investigation',
+    toId: 'inv_01JQ8K3M4N5P6R7S8T9V0W1X30',
+    relation: 'BELONGS_TO',
+    method: '',
+    confidence: 0,
+    supportingEventIds: [],
+  },
+  {
+    id: 'lnk_triggered_policy',
+    fromKind: 'event',
+    fromId: 'evt_01JQ8K3M4N5P6R7S8T9V0W1X2G',
+    toKind: 'policy',
+    toId: 'pol_01JQ8K3M4N5P6R7S8T9V0W1P01',
+    relation: 'TRIGGERED_POLICY',
+    method: '',
+    confidence: 0,
+    supportingEventIds: ['evt_01JQ8K3M4N5P6R7S8T9V0W1X2G', 'evt_01JQ8K3M4N5P6R7S8T9V0W1X2J'],
+  },
+  {
+    id: 'lnk_actioned_by',
+    fromKind: 'policy',
+    fromId: 'pol_01JQ8K3M4N5P6R7S8T9V0W1P01',
+    toKind: 'action',
+    toId: 'exe_01JQ8K3M4N5P6R7S8T9V0W1E01',
+    relation: 'ACTIONED_BY',
+    method: '',
+    confidence: 0,
+    supportingEventIds: ['evt_01JQ8K3M4N5P6R7S8T9V0W1X2G'],
   },
 ];
 

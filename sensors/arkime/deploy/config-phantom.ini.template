@@ -8,11 +8,25 @@
 elasticsearch=${ARKIME_SEARCH_URL}
 # Capture interface: BlackSpider's lab bridge.
 interface=${ARKIME_INTERFACE}
+# Capture only the lab network, never unrelated host or personal traffic that
+# could appear on the interface.
+bpf=net ${ARKIME_CAPTURE_NET}
 pcapDir=${ARKIME_PCAP_DIR}
 # Delete the oldest PCAP before the disk fills (number of GB, or a percentage like 10%).
 freeSpaceG=${ARKIME_FREE_SPACE}
+# Bounded PCAP files, so deletion by freeSpaceG frees space in small steps.
+maxFileSizeG=${ARKIME_MAX_FILE_SIZE_G}
+# One session index per period; old indices are removed with
+#   /opt/arkime/db/db.pl <search url> expire <period> <count>
+# (docs/sensors/arkime.md, retention). Keep PHANTOM_ARKIME_RETENTION_HOURS in step.
+rotateIndex=${ARKIME_ROTATE_INDEX}
+# Capture drops root privileges after opening the interface.
+dropUser=nobody
+dropGroup=daemon
 # Viewer: bind to the analyst-zone address only (UFW / PHANTOM_DOCKER_IN restrict sources).
 viewHost=${ARKIME_VIEW_HOST}
 viewPort=8005
+# Every viewer request needs an Arkime login (never anonymous).
+authMode=digest
 # Secret used to protect viewer passwords and cookies. Keep the rendered file mode 600.
 passwordSecret=${ARKIME_PASSWORD_SECRET}

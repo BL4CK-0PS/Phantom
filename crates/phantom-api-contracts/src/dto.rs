@@ -1,13 +1,15 @@
 //! Request and response bodies of `/api/v1`. `docs/reference/api.md` must match.
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 use chrono::{DateTime, Utc};
+use phantom_correlation::InvestigationGraph;
 use phantom_domain::asset::Asset;
 use phantom_domain::investigation::InvestigationStatus;
-use phantom_domain::policy::{ActionSpec, PolicyCondition};
-use phantom_domain::risk::RiskLevel;
-use phantom_domain::SensorKind;
+use phantom_domain::policy::{ActionSpec, PolicyCondition, PolicyExecution};
+use phantom_domain::risk::{RiskAssessment, RiskLevel};
+use phantom_domain::{CanonicalEvent, EvidenceType, SensorKind, SCHEMA_VERSION};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -226,6 +228,140 @@ pub struct EnvironmentState {
     pub firewall: Vec<FirewallState>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReportEpistemicCounts {
+    pub observed: usize,
+    pub inferred: usize,
+    pub predicted: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReportSummaryClaim {
+    pub id: String,
+    pub evidence_type: EvidenceType,
+    pub claim: String,
+    pub supporting_event_ids: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+/// Inputs used to assemble a grounded [`InvestigationReport`].
+#[derive(Debug, Clone)]
+pub struct ReportParts {
+    pub investigation: InvestigationSummary,
+    pub events: Vec<CanonicalEvent>,
+    pub graph: InvestigationGraph,
+    pub risk: Option<RiskAssessment>,
+    pub enrichments: Vec<Enrichment>,
+    pub executions: Vec<PolicyExecution>,
+    pub sensors: Vec<SensorSummary>,
+    pub quarantined_last_24h: i64,
+    pub generated_at: DateTime<Utc>,
+}
+
+/// Grounded report returned by `GET /api/v1/reports`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct InvestigationReport {
+    pub schema_version: String,
+    pub generated_at: DateTime<Utc>,
+    pub investigation: InvestigationSummary,
+    pub epistemic_counts: ReportEpistemicCounts,
+    pub summary_claims: Vec<ReportSummaryClaim>,
+    pub events: Vec<CanonicalEvent>,
+    pub graph: InvestigationGraph,
+    pub risk: Option<RiskAssessment>,
+    pub enrichments: Vec<Enrichment>,
+    pub executions: Vec<PolicyExecution>,
+    pub sensors: Vec<SensorSummary>,
+    pub quarantined_last_24h: i64,
+}
+
+impl InvestigationReport {
+    /// Builds a grounded report without promoting inferred/predicted events to observed facts.
+    pub fn from_parts(parts: ReportParts) -> Self {
+        let mut observed_ids = Vec::new();
+        let mut observed_sensors = BTreeSet::new();
+        let mut inferred_events = Vec::new();
+        let mut predicted_events = Vec::new();
+
+        for event in &parts.events {
+            match event.evidence_type {
+                EvidenceType::Observed => {
+                    observed_ids.push(event.id.clone());
+                    observed_sensors.insert(event.source.sensor.as_str().to_string());
+                }
+                EvidenceType::Inferred => inferred_events.push(event),
+                EvidenceType::Predicted => predicted_events.push(event),
+            }
+        }
+
+        let epistemic_counts = ReportEpistemicCounts {
+            observed: observed_ids.len(),
+            inferred: inferred_events.len(),
+            predicted: predicted_events.len(),
+        };
+
+        let mut summary_claims = Vec::new();
+        if !observed_ids.is_empty() {
+            let sensor_list = observed_sensors.into_iter().collect::<Vec<_>>().join(", ");
+            summary_claims.push(ReportSummaryClaim {
+                id: "rep-observed".into(),
+                evidence_type: EvidenceType::Observed,
+                claim: format!(
+                    "{} observed event(s) recorded across sensor(s): {}.",
+                    observed_ids.len(),
+                    sensor_list
+                ),
+                supporting_event_ids: observed_ids,
+                note: None,
+            });
+        }
+        for event in inferred_events {
+            let label = event
+                .rule
+                .as_ref()
+                .and_then(|rule| rule.name.as_deref())
+                .unwrap_or(event.event_type.as_str());
+            summary_claims.push(ReportSummaryClaim {
+                id: format!("rep-inferred-{}", event.id),
+                evidence_type: EvidenceType::Inferred,
+                claim: format!("{} flagged: {}", event.source.sensor.as_str(), label),
+                supporting_event_ids: vec![event.id.clone()],
+                note: Some("Rule-based inference derived from underlying observations.".into()),
+            });
+        }
+        for event in predicted_events {
+            let tactic = event
+                .data
+                .get("tactic")
+                .and_then(Value::as_str)
+                .unwrap_or("follow-on behaviour");
+            summary_claims.push(ReportSummaryClaim {
+                id: format!("rep-predicted-{}", event.id),
+                evidence_type: EvidenceType::Predicted,
+                claim: format!("Model predicted possible tactic: {tactic}."),
+                supporting_event_ids: vec![event.id.clone()],
+                note: Some("Model output only — not an observed fact.".into()),
+            });
+        }
+
+        Self {
+            schema_version: SCHEMA_VERSION.into(),
+            generated_at: parts.generated_at,
+            investigation: parts.investigation,
+            epistemic_counts,
+            summary_claims,
+            events: parts.events,
+            graph: parts.graph,
+            risk: parts.risk,
+            enrichments: parts.enrichments,
+            executions: parts.executions,
+            sensors: parts.sensors,
+            quarantined_last_24h: parts.quarantined_last_24h,
+        }
+    }
+}
+
 /// One WebSocket message, also returned by `GET /notifications`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Notification {
@@ -384,5 +520,47 @@ mod tests {
         let v = serde_json::to_value(&n).unwrap_or_default();
         assert_eq!(v["type"], "risk.updated");
         assert_eq!(v["ref"]["investigation_id"], "inv_1");
+    }
+
+    #[test]
+    fn report_builder_keeps_observed_inferred_and_predicted_separate() {
+        let mut events = crate::mock::sample_events();
+        let mut inferred = events[1].clone();
+        inferred.id = "evt_01JF999".into();
+        inferred.event_type = phantom_domain::EventType::BehaviorDetection;
+        inferred.evidence_type = EvidenceType::Inferred;
+        events.push(inferred);
+        let graph = phantom_correlation::build_graph(&events, &[]);
+        let summary = InvestigationSummary {
+            id: "inv_01".into(),
+            title: "Sample".into(),
+            status: InvestigationStatus::Open,
+            preserved: false,
+            created_at: events[0].timestamp,
+            updated_at: events[0].timestamp,
+            event_count: i64::try_from(events.len()).unwrap_or(0),
+            risk_score: Some(72.0),
+            risk_level: Some(RiskLevel::High),
+            confidence: Some(0.74),
+        };
+        let report = InvestigationReport::from_parts(ReportParts {
+            investigation: summary,
+            events,
+            graph,
+            risk: None,
+            enrichments: Vec::new(),
+            executions: Vec::new(),
+            sensors: Vec::new(),
+            quarantined_last_24h: 1,
+            generated_at: DateTime::from_timestamp(1_796_364_060, 0).unwrap_or_default(),
+        });
+        assert_eq!(report.epistemic_counts.observed, 4);
+        assert_eq!(report.epistemic_counts.inferred, 1);
+        assert_eq!(report.epistemic_counts.predicted, 1);
+        assert!(report
+            .summary_claims
+            .iter()
+            .any(|c| c.evidence_type == EvidenceType::Predicted
+                && c.note.as_deref() == Some("Model output only — not an observed fact.")));
     }
 }

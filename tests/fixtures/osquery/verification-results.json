@@ -1,0 +1,64 @@
+{
+  "provenance": "SYNTHETIC_FIXTURE_NOT_LIVE_TELEMETRY",
+  "iptables_verified": {
+    "host": "lab-vm-01",
+    "query_id": "iptables",
+    "observed_at": "2026-12-04T06:00:25Z",
+    "error": null,
+    "unsupported_reason": null,
+    "rows": [
+      {"chain": "DOCKER-USER", "target": "PHANTOM_PROFILE", "src_ip": "0.0.0.0", "dst_ip": "0.0.0.0"},
+      {"chain": "PHANTOM_PROFILE", "target": "PHP_decoy_ssh_A", "src_ip": "172.30.99.10", "dst_ip": "0.0.0.0"},
+      {"chain": "PHANTOM_PROFILE", "target": "PHP_decoy_ssh_A", "src_ip": "0.0.0.0", "dst_ip": "172.30.99.10"},
+      {"chain": "PHP_decoy_ssh_A", "target": "DROP", "src_ip": "172.30.99.10", "dst_ip": "0.0.0.0"},
+      {"chain": "PHP_decoy_ssh_A", "target": "DROP", "src_ip": "0.0.0.0", "dst_ip": "172.30.99.10"}
+    ]
+  },
+  "iptables_missing_chain": {
+    "host": "lab-vm-01",
+    "query_id": "iptables",
+    "observed_at": "2026-12-04T06:00:25Z",
+    "error": null,
+    "unsupported_reason": null,
+    "rows": [
+      {"chain": "INPUT", "target": "ACCEPT", "src_ip": "0.0.0.0", "dst_ip": "0.0.0.0"},
+      {"chain": "DOCKER-USER", "target": "RETURN", "src_ip": "0.0.0.0", "dst_ip": "0.0.0.0"}
+    ]
+  },
+  "iptables_empty_nftables": {
+    "host": "lab-vm-01",
+    "query_id": "iptables",
+    "observed_at": "2026-12-04T06:00:25Z",
+    "error": null,
+    "unsupported_reason": null,
+    "rows": []
+  },
+  "iptables_unsupported_error": {
+    "host": "lab-vm-01",
+    "query_id": "iptables",
+    "observed_at": "2026-12-04T06:00:25Z",
+    "error": "Error: no such table: iptables",
+    "unsupported_reason": "osquery iptables table unavailable: Error: no such table: iptables",
+    "rows": []
+  },
+  "listening_decoy_verified": {
+    "host": "lab-vm-01",
+    "query_id": "listening",
+    "observed_at": "2026-12-04T06:00:25Z",
+    "error": null,
+    "unsupported_reason": null,
+    "rows": [
+      {"port": "2222", "address": "0.0.0.0", "protocol": "6", "family": "2", "pid": "2410", "process_name": "sshd", "process_path": "/usr/sbin/sshd"}
+    ]
+  },
+  "processes_decoy_verified": {
+    "host": "lab-vm-01",
+    "query_id": "processes",
+    "observed_at": "2026-12-04T06:00:25Z",
+    "error": null,
+    "unsupported_reason": null,
+    "rows": [
+      {"pid": "2410", "name": "cowrie", "path": "/usr/bin/python3", "cmdline": "/usr/bin/python3 -m cowrie", "state": "S", "uid": "1000", "on_disk": "1"}
+    ]
+  }
+}

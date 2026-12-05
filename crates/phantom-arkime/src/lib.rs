@@ -21,6 +21,9 @@ use url::Url;
 pub const ENV_BASE_URL: &str = "PHANTOM_ARKIME_BASE_URL";
 pub const ENV_WINDOW_SECS: &str = "PHANTOM_ARKIME_WINDOW_SECS";
 pub const ENV_NODE: &str = "PHANTOM_ARKIME_NODE";
+/// How long Arkime keeps PCAP and sessions (hours). Optional: unset means PHANTOM
+/// cannot tell whether old packets still exist, and says so.
+pub const ENV_RETENTION_HOURS: &str = "PHANTOM_ARKIME_RETENTION_HOURS";
 
 /// Default half-width of the window around an event (the doc says "a small
 /// window"; this value is Dharshan's choice, configurable).
@@ -47,6 +50,8 @@ pub struct ArkimeConfig {
     base_url: Url,
     pub window: Duration,
     pub node: Option<String>,
+    /// Arkime's PCAP/session retention, if the operator states it.
+    pub retention: Option<Duration>,
 }
 
 impl ArkimeConfig {
@@ -55,6 +60,7 @@ impl ArkimeConfig {
             base_url: validate_base_url(base_url)?,
             window: Duration::seconds(DEFAULT_WINDOW_SECS),
             node: None,
+            retention: None,
         })
     }
 
@@ -91,6 +97,18 @@ impl ArkimeConfig {
                 });
             }
             cfg.node = Some(n);
+        }
+        if let Some(h) = get(ENV_RETENTION_HOURS).filter(|s| !s.trim().is_empty()) {
+            let hours = h
+                .trim()
+                .parse::<i64>()
+                .ok()
+                .filter(|h| (1..=24 * 3650).contains(h))
+                .ok_or_else(|| LinkError::InvalidSetting {
+                    name: ENV_RETENTION_HOURS,
+                    reason: "must be an integer number of hours from 1 to 87600".into(),
+                })?;
+            cfg.retention = Some(Duration::hours(hours));
         }
         Ok(cfg)
     }
@@ -164,6 +182,53 @@ pub fn session_link(
 /// Link for a stored `pcap_refs` row.
 pub fn link_for_ref(cfg: &ArkimeConfig, r: &PcapRef) -> Result<String, LinkError> {
     session_link(cfg, &r.community_id, r.start_time, r.end_time)
+}
+
+/// Whether the packets behind a reference can be expected in Arkime. PHANTOM never
+/// asks Arkime (it stores links only), so this is an expectation from time and the
+/// stated retention, never a promise: capture may have been down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RefAvailability {
+    /// The window has not closed yet; the session may still be growing or unindexed.
+    Pending,
+    /// Within the stated retention: packets should exist if capture was running.
+    Retained,
+    /// Older than the stated retention: Arkime has probably deleted the packets.
+    PossiblyExpired,
+    /// No retention stated: nothing can be said about old packets.
+    Unknown,
+}
+
+impl RefAvailability {
+    /// Analyst-facing wording ("packets may not be available", docs/sensors/arkime.md).
+    pub fn note(self) -> &'static str {
+        match self {
+            RefAvailability::Pending => {
+                "capture window still open; the session may not be indexed yet"
+            }
+            RefAvailability::Retained => {
+                "packets should be in Arkime if capture was running; they may still be missing"
+            }
+            RefAvailability::PossiblyExpired => {
+                "older than Arkime's retention; packets have probably been deleted"
+            }
+            RefAvailability::Unknown => "packets may not be available",
+        }
+    }
+}
+
+/// Classifies a stored reference at `now`.
+pub fn availability(cfg: &ArkimeConfig, r: &PcapRef, now: DateTime<Utc>) -> RefAvailability {
+    if r.end_time > now {
+        return RefAvailability::Pending;
+    }
+    match cfg.retention {
+        None => RefAvailability::Unknown,
+        // The oldest packet the link asks for decides.
+        Some(keep) if now - r.start_time > keep => RefAvailability::PossiblyExpired,
+        Some(_) => RefAvailability::Retained,
+    }
 }
 
 /// Community ID v1: `1:` + base64 of a 20-byte SHA-1 (28 characters, one `=`).

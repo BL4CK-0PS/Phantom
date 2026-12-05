@@ -185,3 +185,51 @@ fn config_from_env() {
         .is_err()
     );
 }
+
+#[test]
+fn availability_is_an_expectation_never_a_promise() {
+    let t0 = Utc
+        .with_ymd_and_hms(2026, 12, 4, 6, 0, 0)
+        .single()
+        .expect("t");
+    let cid = "1:LQU9qZlK+B5F3KDmev6m5PMibrg=";
+    let mut c = cfg();
+    let r = pcap_ref_for_event(&c, cid, t0).expect("ref");
+    // Window still open.
+    assert_eq!(availability(&c, &r, t0), RefAvailability::Pending);
+    // No retention stated: cannot tell.
+    let later = t0 + chrono::Duration::days(30);
+    assert_eq!(availability(&c, &r, later), RefAvailability::Unknown);
+    assert_eq!(
+        RefAvailability::Unknown.note(),
+        "packets may not be available"
+    );
+    // With a stated retention of 7 days.
+    c.retention = Some(chrono::Duration::days(7));
+    assert_eq!(
+        availability(&c, &r, t0 + chrono::Duration::days(1)),
+        RefAvailability::Retained
+    );
+    assert_eq!(
+        availability(&c, &r, t0 + chrono::Duration::days(8)),
+        RefAvailability::PossiblyExpired
+    );
+}
+
+#[test]
+fn retention_setting_is_validated() {
+    let env = |v: &'static str| {
+        move |k: &str| match k {
+            ENV_BASE_URL => Some("http://192.0.2.20:8005".to_owned()),
+            ENV_RETENTION_HOURS => Some(v.to_owned()),
+            _ => None,
+        }
+    };
+    assert_eq!(
+        ArkimeConfig::from_lookup(env("168")).expect("ok").retention,
+        Some(chrono::Duration::hours(168))
+    );
+    for bad in ["0", "-1", "1h", "999999"] {
+        assert!(ArkimeConfig::from_lookup(env(bad)).is_err(), "{bad}");
+    }
+}

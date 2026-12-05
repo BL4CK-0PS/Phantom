@@ -80,14 +80,14 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --surface: #0a1220;
-  --surface-raised: #111c2d;
-  --surface-inset: #0e1826;
-  --border: #7d8ea6;
-  --border-subtle: #22334a;
-  --text: #e8eff8;
-  --text-muted: #a9bacd;
-  --focus: #7dd3fc;
+  --surface: #000000;
+  --surface-raised: #080808;
+  --surface-inset: #111111;
+  --border: #8a8a8a;
+  --border-subtle: #262626;
+  --text: #ffffff;
+  --text-muted: #a8a8a8;
+  --focus: #ffffff;
 
   --evidence-observed: #63d996;
   --evidence-inferred: #93b4ff;
@@ -305,6 +305,54 @@
     background-color: transparent;
   }
 
+  /* ---- Action status ---------------------------------------------------- */
+
+  .action-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border: 1px solid;
+    border-radius: 0.375rem;
+    padding: 0.0625rem 0.4375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+
+  .action-status--success {
+    color: var(--action-success);
+    border-color: var(--action-success);
+    background-color: color-mix(in srgb, var(--action-success) 12%, var(--surface-raised));
+  }
+
+  .action-status--failed {
+    color: var(--action-failed);
+    border-color: var(--action-failed);
+    background-color: color-mix(in srgb, var(--action-failed) 12%, var(--surface-raised));
+  }
+
+  .action-status--uncertain {
+    color: var(--action-uncertain);
+    border-style: dashed;
+    border-color: var(--action-uncertain);
+    background-color: color-mix(in srgb, var(--action-uncertain) 12%, var(--surface-raised));
+  }
+
+  .action-status--rejected {
+    color: var(--action-rejected);
+    border-color: var(--action-rejected);
+    background-color: color-mix(in srgb, var(--action-rejected) 12%, var(--surface-raised));
+  }
+
+  .action-status--pending,
+  .action-status--executing {
+    color: var(--text-muted);
+    border-style: dotted;
+    border-color: var(--border);
+    background-color: var(--surface-raised);
+  }
+
   /* ---- Quality flags ---------------------------------------------------- */
 
   .quality-flag {
@@ -373,16 +421,23 @@
   .node-glyph--identity {
     border-radius: 9999px;
   }
+  .node-glyph--investigation {
+    border-radius: 0.25rem;
+    clip-path: polygon(0 18%, 38% 18%, 48% 0, 100% 0, 100% 100%, 0 100%);
+  }
 
   .node-glyph--observed {
+    color: var(--evidence-observed);
     border-color: var(--evidence-observed);
     background-color: color-mix(in srgb, var(--evidence-observed) 22%, var(--surface-raised));
   }
   .node-glyph--inferred {
+    color: var(--evidence-inferred);
     border-color: var(--evidence-inferred);
     background-color: color-mix(in srgb, var(--evidence-inferred) 22%, var(--surface-raised));
   }
   .node-glyph--predicted {
+    color: var(--evidence-predicted);
     border-style: dashed;
     border-color: var(--evidence-predicted);
     background-color: color-mix(in srgb, var(--evidence-predicted) 22%, var(--surface-raised));
@@ -446,21 +501,44 @@
     background-color: color-mix(in srgb, var(--focus) 5%, var(--surface-raised));
   }
 
+  .node-glyph--action-success {
+    color: var(--action-success);
+    border-color: var(--action-success);
+    background-color: color-mix(in srgb, var(--action-success) 20%, var(--surface-raised));
+  }
+  .node-glyph--action-failed {
+    color: var(--action-failed);
+    border-color: var(--action-failed);
+    background-color: color-mix(in srgb, var(--action-failed) 20%, var(--surface-raised));
+  }
+  .node-glyph--action-uncertain {
+    color: var(--action-uncertain);
+    border-style: dashed;
+    border-color: var(--action-uncertain);
+    background-color: color-mix(in srgb, var(--action-uncertain) 20%, var(--surface-raised));
+  }
+  .node-glyph--action-rejected {
+    color: var(--action-rejected);
+    border-color: var(--action-rejected);
+    background-color: color-mix(in srgb, var(--action-rejected) 20%, var(--surface-raised));
+  }
+
   .graph-node {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    width: 15.25rem;
-    border: 1px solid var(--border);
+    width: 15.5rem;
+    border: 1.5px solid var(--border);
     border-radius: 0.5rem;
     background-color: var(--surface-raised);
-    padding: 0.5rem 0.625rem;
+    padding: 0.5rem 0.5625rem;
     text-align: left;
     cursor: pointer;
     box-shadow: 0 1px 3px color-mix(in srgb, #000000 8%, transparent);
     transition:
-      border-color 140ms ease,
-      box-shadow 140ms ease;
+      opacity 150ms ease,
+      border-color 150ms ease,
+      box-shadow 150ms ease;
   }
 
   .graph-node:hover {
@@ -469,13 +547,31 @@
   }
 
   .graph-node--selected {
+    border-color: var(--focus);
     outline: 2px solid var(--focus);
-    outline-offset: 1px;
+    outline-offset: 2px;
     background-color: color-mix(in srgb, var(--focus) 6%, var(--surface-raised));
+  }
+
+  .graph-node--connected {
+    border-color: var(--text);
+  }
+
+  .graph-node--dimmed {
+    opacity: 0.45;
   }
 
   .graph-node--predicted {
     border-style: dashed;
+    border-color: var(--evidence-predicted);
+  }
+
+  .graph-node--inferred {
+    border-color: var(--evidence-inferred);
+  }
+
+  .graph-node--observed {
+    border-color: var(--evidence-observed);
   }
 
   .graph-canvas {
@@ -533,5 +629,16 @@
   .graph-canvas .react-flow__edge:focus-visible .react-flow__edge-path {
     stroke: var(--focus);
     stroke-width: 2.5;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff;
+    color: #0d1726;
+  }
+
+  .no-print {
+    display: none !important;
   }
 }

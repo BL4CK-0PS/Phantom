@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { PhantomEvent } from '../lib/types';
+import { ActionStatus } from './ActionStatus';
 import { ConfidenceIndicator } from './ConfidenceIndicator';
 import { CorrelationBadge } from './CorrelationBadge';
 import { EnrichmentNote } from './EnrichmentNote';
@@ -260,5 +261,34 @@ describe('EnrichmentNote', () => {
       />,
     );
     expect(screen.getByText('No matching intelligence was found.')).toBeInTheDocument();
+  });
+});
+
+describe('ActionStatus', () => {
+  it('renders distinct non-colour cues and verification states for controller actions', () => {
+    const { rerender } = render(
+      <ActionStatus status="success" verifiedAt="2026-12-04T06:00:49.000Z" />,
+    );
+    const success = screen.getByText('Verified success').closest('[data-action-status]');
+    expect(success).toHaveAttribute('data-action-status', 'success');
+    expect(success).toHaveTextContent(/Action status:/i);
+    expect(success).toHaveTextContent(/verified/i);
+
+    rerender(<ActionStatus status="failed" />);
+    expect(screen.getByText('Failed').closest('[data-action-status]')).toHaveAttribute(
+      'data-action-status',
+      'failed',
+    );
+
+    rerender(<ActionStatus status="uncertain" />);
+    const uncertain = screen.getByText('Uncertain').closest('[data-action-status]');
+    expect(uncertain).toHaveClass('action-status--uncertain');
+    expect(uncertain).toHaveTextContent(/not verified/i);
+
+    rerender(<ActionStatus status="rejected" />);
+    expect(screen.getByText('Rejected')).toBeInTheDocument();
+
+    rerender(<ActionStatus status="pending" />);
+    expect(screen.getByText('Pending')).toBeInTheDocument();
   });
 });

@@ -1,0 +1,1 @@
+{"ts":"2026-12-04T06:00:03.110000Z","uid":"ChttpReq001","id.orig_h":"172.30.99.20","id.orig_p":44100,"id.resp_h":"198.51.100.7","id.resp_p":80,"method":"GET","host":"198.51.100.7","uri":"/payload.sh","user_agent":"curl/8.5.0","status_code":404,"community_id":"1:HttpFlowCid01=="}

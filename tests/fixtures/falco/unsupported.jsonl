@@ -1,0 +1,1 @@
+{"hostname":"lab-vm-01","output":"CloudTrail event","priority":"Warning","rule":"Console Login Without MFA","source":"aws_cloudtrail","tags":["aws"],"time":"2026-12-04T06:07:00Z","output_fields":{"aws.region":"us-east-1","ct.name":"ConsoleLogin"}}

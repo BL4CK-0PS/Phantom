@@ -12,7 +12,10 @@ import type { WorkspaceSelection } from './useWorkspaceSelection';
 export interface InvestigationPreviewProps {
   selection: WorkspaceSelection;
   onSelectEvent: (eventId: string) => void;
+  onSelectNode: (nodeId: string) => void;
   onSelectEdge: (edgeId: string) => void;
+  onClearSelection: () => void;
+  onOpenReports?: () => void;
 }
 
 /**
@@ -24,7 +27,10 @@ export interface InvestigationPreviewProps {
 export function InvestigationPreview({
   selection,
   onSelectEvent,
+  onSelectNode,
   onSelectEdge,
+  onClearSelection,
+  onOpenReports,
 }: InvestigationPreviewProps) {
   const selectedEventId = selection.eventId;
 
@@ -39,9 +45,13 @@ export function InvestigationPreview({
         risk={previewRisk}
         enrichment={selectedEventId ? previewEnrichment : null}
         selectedEventId={selectedEventId}
+        selectedNodeId={selection.nodeId}
         selectedEdgeId={selection.edgeId}
         onSelectEvent={onSelectEvent}
+        onSelectNode={onSelectNode}
         onSelectEdge={onSelectEdge}
+        onClearSelection={onClearSelection}
+        onOpenReports={onOpenReports}
       />
     </div>
   );

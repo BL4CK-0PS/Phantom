@@ -1,0 +1,7 @@
+{not-valid-json
+{"program":"sysmon"}
+{"program":"sysmon","raw":"Dec  4 06:00:17 lab-app-01 sysmon: <Event><System><EventID>1</EventID><Computer>lab-app-01</Computer></System><EventData><Data Name=\"Image\">/usr/bin/id</Data>"}
+{"program":"sysmon","raw":"<Event><System><EventID>1</EventID><EventRecordID>1045</EventRecordID><Computer>lab-app-01</Computer></System><EventData><Data Name=\"UtcTime\">2026-12-04 06:00:17.000</Data><Data Name=\"Image\">/usr/bin/id</Data></EventData></Event>"}
+{"program":"sysmon","raw":"<Event><System><EventID>3</EventID><EventRecordID>1046</EventRecordID><Computer>lab-app-01</Computer></System><EventData><Data Name=\"UtcTime\">2026-12-04 06:00:17.000</Data><Data Name=\"ProcessGuid\">{g1}</Data><Data Name=\"SourceIp\">999.999.1.1</Data><Data Name=\"DestinationIp\">198.51.100.7</Data></EventData></Event>"}
+{"program":"sysmon","raw":"<Event><System><EventID>1</EventID><EventRecordID>1047</EventRecordID><Computer>lab-app-01</Computer></System><EventData><Data Name=\"UtcTime\">not-a-timestamp</Data><Data Name=\"ProcessGuid\">{g1}</Data></EventData></Event>"}
+{"program":"sysmon","raw":"<Event><System><EventID>11</EventID><EventRecordID>1048</EventRecordID><Computer>lab-app-01</Computer></System><EventData><Data Name=\"UtcTime\">2026-12-04 06:00:17.000</Data><Data Name=\"ProcessGuid\">{g1}</Data></EventData></Event>"}

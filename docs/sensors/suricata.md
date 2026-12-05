@@ -88,4 +88,16 @@ SSH is encrypted, so Suricata sees SSH banners and connection metadata, not the 
 - Adapter: `crates/phantom-sensor-suricata` (`phantom_ingestion::Adapter`). Worker source: `<id>=suricata:suricata-eve:<path to eve.json>`.
 - Dedup keys use `phantom_domain::fingerprint`: alert `[flow_id, signature_id, timestamp]`, flow `[flow_id, "flow"]`, others the record's canonical JSON.
 - `stats` lines produce no event; capture drops are reported to `sensor_health` (drops > 0 = degraded).
-- Rotation: rename-based logrotate (`delaycompress`) is followed by the worker; compressed copies are not read.
+- Rotation: rename-based logrotate (`delaycompress`, `sensors/suricata/deploy/logrotate/suricata`) is followed by the worker; compressed copies are not read.
+- Rule updates: `sensors/suricata/deploy/update-rules.sh` runs `suricata-update` (ET Open, groups in `update/disable.conf` disabled), tests the merged config with `suricata -T`, and reloads rules with `SIGUSR2` only if the test passes. Needs outbound HTTPS to the ET Open mirror (an `OUTBOUND_ALLOW` entry once outbound lockdown is on).
+- Health: `stats` every 30 s; the worker reports the source `down` when it is silent for `PHANTOM_SENSOR_STALE_SECS`, `degraded` when `kernel_drops` > 0 or every recent record was quarantined.
+- Validation: `SURICATA_IMAGE=jasonish/suricata:8.0.8 sensors/suricata/tests/validate-config.sh` (27 checks; reads a synthetic pcap offline, no capture).
+
+### Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| No alerts for `sid 1000001` | Docker's userland proxy hides the client address: set `"userland-proxy": false` (see the rule file) |
+| Sensor `down` in PHANTOM | `docker logs phantom-suricata`; is `eve.json` still written (`stats` lines)? |
+| Sensor `degraded`, drops > 0 | Raise `SURICATA_MEM_LIMIT` or reduce ET Open groups; dropped packets are missing evidence |
+| `suricata -T` fails after an update | `update-rules.sh` leaves the running rules in place; check the new rule's error in its output |

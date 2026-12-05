@@ -108,12 +108,15 @@ fn reapplying_and_switching_profiles_is_atomic_and_idempotent() {
         .exec
         .execute(&action("ast_decoy", "isolate-host", 1))
         .expect("re-apply");
-    assert_ne!(first["chain"], again["chain"], "a new generation each time");
-    let c = chains(&r.fake);
-    assert!(
-        !c.contains_key(first["chain"].as_str().expect("s")),
-        "old generation removed"
+    assert_eq!(first["unchanged"], false);
+    let before_again = chains(&r.fake);
+    assert_eq!(
+        first["chain"], again["chain"],
+        "same profile in force: no new generation"
     );
+    assert_eq!(again["unchanged"], true);
+    let c = chains(&r.fake);
+    assert_eq!(c, before_again, "idempotent re-application changes nothing");
     assert_eq!(c[DISPATCH].len(), 2, "exactly one pair of dispatch jumps");
     assert_eq!(
         c[HOOK]
@@ -250,4 +253,157 @@ fn no_docker_user_chain_fails_cleanly() {
         .execute(&action("ast_decoy", "isolate-host", 1))
         .expect_err("no hook");
     assert!(err.0.contains("DOCKER-USER chain not found"));
+}
+
+#[test]
+fn reapplying_after_tampering_rebuilds_a_new_generation() {
+    let r = rig();
+    let first = r
+        .exec
+        .execute(&action("ast_decoy", "isolate-host", 1))
+        .expect("apply");
+    let chain = first["chain"].as_str().expect("chain").to_owned();
+    // Someone deletes one rule by hand.
+    r.fake
+        .chains
+        .lock()
+        .expect("lock")
+        .get_mut(&chain)
+        .expect("c")
+        .pop();
+    let again = r
+        .exec
+        .execute(&action("ast_decoy", "isolate-host", 1))
+        .expect("re-apply");
+    assert_eq!(
+        again["unchanged"], false,
+        "a drifted chain is rebuilt, not trusted"
+    );
+    assert_ne!(again["chain"], first["chain"]);
+    let c = chains(&r.fake);
+    assert!(!c.contains_key(&chain), "drifted generation removed");
+    let v = r.exec.verifier();
+    assert!(matches!(
+        v.verify(&action("ast_decoy", "isolate-host", 1), &again),
+        Verification::Confirmed(_)
+    ));
+}
+
+#[test]
+fn read_back_mismatch_after_apply_rolls_back_exactly() {
+    let r = rig();
+    let cfg = ExecutorConfig::from_json(CFG).expect("cfg");
+    let first = r
+        .exec
+        .execute(&action("ast_decoy", "isolate-host", 1))
+        .expect("apply");
+    let before = chains(&r.fake);
+    // The next generation is _B. Make every rule check on it fail, as if iptables
+    // accepted the rules but the kernel does not hold them.
+    let base = plan(&cfg, "ast_decoy", "block-web", 2).expect("plan").base;
+    *r.fake.fail_on.lock().expect("lock") = Some(format!("-C {base}_B"));
+    let err = r
+        .exec
+        .execute(&action("ast_decoy", "block-web", 2))
+        .expect_err("read-back must fail");
+    assert!(err.0.contains("rolled back"), "{err}");
+    *r.fake.fail_on.lock().expect("lock") = None;
+    assert_eq!(
+        chains(&r.fake),
+        before,
+        "exact rollback: previous state restored"
+    );
+    let v = r.exec.verifier();
+    assert!(matches!(
+        v.verify(&action("ast_decoy", "isolate-host", 1), &first),
+        Verification::Confirmed(_)
+    ));
+}
+
+fn hook_order(f: &FakeIptables) -> Vec<String> {
+    chains(f)[HOOK]
+        .iter()
+        .map(|r| r.last().cloned().unwrap_or_default())
+        .collect()
+}
+
+fn with_blackspider(f: &FakeIptables) {
+    let mut c = f.chains.lock().expect("lock");
+    c.insert(
+        "BS_EGRESS_FWD".into(),
+        vec![vec![
+            "-s".into(),
+            "172.30.99.0/24".into(),
+            "-j".into(),
+            "DROP".into(),
+        ]],
+    );
+    c.get_mut(HOOK).expect("hook").insert(
+        0,
+        vec![
+            "-i".into(),
+            "br-honeynet".into(),
+            "-j".into(),
+            "BS_EGRESS_FWD".into(),
+        ],
+    );
+}
+
+#[test]
+fn profile_hook_goes_after_blackspider_so_its_egress_logs_are_kept() {
+    let r = rig();
+    with_blackspider(&r.fake);
+    let v = r.exec.verifier();
+    let out = run(
+        &action("ast_decoy", "isolate-host", 1),
+        &[&r.exec as &dyn ActionExecutor],
+        &[&v as &dyn ActionVerifier],
+    );
+    assert_eq!(out.status, ExecutionStatus::Success, "{out:?}");
+    assert_eq!(hook_order(&r.fake), ["BS_EGRESS_FWD", DISPATCH, "RETURN"]);
+    assert_eq!(
+        chains(&r.fake)["BS_EGRESS_FWD"].len(),
+        1,
+        "BlackSpider's chain is never modified"
+    );
+}
+
+#[test]
+fn misplaced_profile_hook_is_a_mismatch_and_reapply_fixes_it() {
+    let r = rig();
+    let first = r
+        .exec
+        .execute(&action("ast_decoy", "isolate-host", 1))
+        .expect("apply");
+    // BlackSpider is (re)applied afterwards with `-A`, landing after our jump.
+    {
+        let mut c = r.fake.chains.lock().expect("lock");
+        c.insert("BS_EGRESS_FWD".into(), vec![]);
+        let hook = c.get_mut(HOOK).expect("hook");
+        let at = hook.len() - 1;
+        hook.insert(
+            at,
+            vec![
+                "-i".into(),
+                "br-honeynet".into(),
+                "-j".into(),
+                "BS_EGRESS_FWD".into(),
+            ],
+        );
+    }
+    assert_eq!(hook_order(&r.fake), [DISPATCH, "BS_EGRESS_FWD", "RETURN"]);
+    let v = r.exec.verifier();
+    match v.verify(&action("ast_decoy", "isolate-host", 1), &first) {
+        Verification::Mismatch(d) => assert!(d.to_string().contains("BlackSpider"), "{d}"),
+        o => panic!("expected mismatch, got {o:?}"),
+    }
+    let again = r
+        .exec
+        .execute(&action("ast_decoy", "isolate-host", 1))
+        .expect("re-apply");
+    assert_eq!(hook_order(&r.fake), ["BS_EGRESS_FWD", DISPATCH, "RETURN"]);
+    assert!(matches!(
+        v.verify(&action("ast_decoy", "isolate-host", 1), &again),
+        Verification::Confirmed(_)
+    ));
 }

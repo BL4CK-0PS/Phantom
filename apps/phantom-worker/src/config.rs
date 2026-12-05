@@ -16,16 +16,32 @@ pub enum SourceFormat {
     SuricataEve,
     /// Raw Wazuh `alerts.json` (`phantom-sensor-wazuh`). REVIEW(Kishanth): added by Dharshan.
     WazuhAlerts,
+    /// Raw osquery `osqueryd.results.log` (`phantom-sensor-osquery`).
+    OsqueryResults,
+    /// Raw Falco `events.json` (`phantom-sensor-falco`).
+    FalcoJson,
+    /// Raw Zeek JSON logs (`conn`, `dns`, `http`, `ssl`, `ssh`, `notice`) (`phantom-sensor-zeek`).
+    ZeekJson,
+    /// Periodic Zeek `capture_loss.log` health feed (`phantom-sensor-zeek`).
+    ZeekCaptureLoss,
+    /// Sysmon XML wrapped in rsyslog JSON envelope (`phantom-sensor-sysmon`).
+    SysmonJson,
 }
 
 impl SourceFormat {
-    pub const SUPPORTED: &'static str = "canonical, suricata-eve, wazuh-alerts";
+    pub const SUPPORTED: &'static str =
+        "canonical, suricata-eve, wazuh-alerts, osquery-results, falco-json, zeek-json, zeek-capture-loss, sysmon-json";
 
     fn parse(s: &str) -> Option<Self> {
         match s {
             "canonical" => Some(SourceFormat::Canonical),
             "suricata-eve" => Some(SourceFormat::SuricataEve),
             "wazuh-alerts" => Some(SourceFormat::WazuhAlerts),
+            "osquery-results" => Some(SourceFormat::OsqueryResults),
+            "falco-json" => Some(SourceFormat::FalcoJson),
+            "zeek-json" => Some(SourceFormat::ZeekJson),
+            "zeek-capture-loss" => Some(SourceFormat::ZeekCaptureLoss),
+            "sysmon-json" => Some(SourceFormat::SysmonJson),
             _ => None,
         }
     }
@@ -37,6 +53,10 @@ impl SourceFormat {
             SourceFormat::Canonical => true,
             SourceFormat::SuricataEve => kind == SensorKind::Suricata,
             SourceFormat::WazuhAlerts => kind == SensorKind::Wazuh,
+            SourceFormat::OsqueryResults => kind == SensorKind::Osquery,
+            SourceFormat::FalcoJson => kind == SensorKind::Falco,
+            SourceFormat::ZeekJson | SourceFormat::ZeekCaptureLoss => kind == SensorKind::Zeek,
+            SourceFormat::SysmonJson => kind == SensorKind::Sysmon,
         }
     }
 }
@@ -142,12 +162,26 @@ mod tests {
 
     #[test]
     fn raw_sensor_formats_are_locked_to_their_sensor() {
-        let s = parse_sources("suricata-01=suricata:suricata-eve:/var/log/suricata/eve.json;wazuh-01=wazuh:wazuh-alerts:/var/ossec/logs/alerts/alerts.json")
+        let s = parse_sources("suricata-01=suricata:suricata-eve:/var/log/suricata/eve.json;wazuh-01=wazuh:wazuh-alerts:/var/ossec/logs/alerts/alerts.json;osquery-01=osquery:osquery-results:/var/log/osquery/osqueryd.results.log;falco-01=falco:falco-json:/var/log/falco/events.json")
             .expect("valid");
         assert_eq!(s[0].format, SourceFormat::SuricataEve);
         assert_eq!(s[1].format, SourceFormat::WazuhAlerts);
+        assert_eq!(s[2].format, SourceFormat::OsqueryResults);
+        assert_eq!(s[3].format, SourceFormat::FalcoJson);
         assert!(parse_sources("x=zeek:suricata-eve:/a").is_err(), "EVE read as zeek");
         assert!(parse_sources("x=suricata:wazuh-alerts:/a").is_err(), "alerts read as suricata");
+        assert!(parse_sources("x=wazuh:osquery-results:/a").is_err(), "osquery read as wazuh");
+        assert!(parse_sources("x=wazuh:falco-json:/a").is_err(), "falco read as wazuh");
+        assert!(parse_sources("x=suricata:zeek-json:/a").is_err(), "zeek read as suricata");
+        assert!(parse_sources("x=wazuh:sysmon-json:/a").is_err(), "sysmon read as wazuh");
+
+        let zeek_sysmon = parse_sources(
+            "zeek-conn=zeek:zeek-json:/logs/conn.log;zeek-loss=zeek:zeek-capture-loss:/logs/capture_loss.log;sysmon-lab-01=sysmon:sysmon-json:/var/log/phantom/sysmon.jsonl",
+        )
+        .expect("valid zeek and sysmon");
+        assert_eq!(zeek_sysmon[0].format, SourceFormat::ZeekJson);
+        assert_eq!(zeek_sysmon[1].format, SourceFormat::ZeekCaptureLoss);
+        assert_eq!(zeek_sysmon[2].format, SourceFormat::SysmonJson);
     }
 
     #[test]

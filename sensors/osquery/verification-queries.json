@@ -1,0 +1,17 @@
+{
+  "schema_target": "osquery 5.x Linux",
+  "queries": {
+    "listening": {
+      "sql": "SELECT lp.port, lp.address, lp.protocol, lp.family, lp.pid, lp.net_namespace, p.name AS process_name, p.path AS process_path FROM listening_ports AS lp LEFT JOIN processes AS p ON lp.pid = p.pid WHERE lp.port > 0;",
+      "purpose": "Confirm expected decoy or service listening socket state."
+    },
+    "processes": {
+      "sql": "SELECT pid, name, path, cmdline, state, uid, on_disk FROM processes;",
+      "purpose": "Confirm expected service or decoy process presence."
+    },
+    "iptables": {
+      "sql": "SELECT filter_name, chain, policy, target, protocol, src_ip, dst_ip, src_port, dst_port FROM iptables;",
+      "purpose": "Inspect Linux netfilter/iptables chain rules when host kernel exposes legacy iptables tables."
+    }
+  }
+}

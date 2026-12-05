@@ -12,6 +12,10 @@ use crate::config::{Direction, ExecutorConfig, Proto, RuleAction, TargetKind, pa
 
 pub const DISPATCH: &str = "PHANTOM_PROFILE";
 pub const HOOK: &str = "DOCKER-USER";
+/// Prefix of BlackSpider's egress chains. They must see decoy traffic before any
+/// profile does: a profile DROP placed first would hide BlackSpider's
+/// `BLACKSPIDER_EGRESS_DROP` log lines, which are evidence.
+pub const BLACKSPIDER_PREFIX: &str = "BS_EGRESS_";
 
 /// Runs `iptables` with an argument vector. Never a shell.
 pub trait CommandRunner: Send + Sync + 'static {
@@ -204,19 +208,163 @@ fn active_chain(r: &dyn CommandRunner, plan: &Plan) -> Result<Option<String>, St
     Ok(None)
 }
 
-/// Applies the plan atomically: build the new generation chain completely, point
-/// the dispatch jumps at it, then remove the old one. Returns the active chain.
+/// What [`apply_profile`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Applied {
+    /// The generation chain now in force.
+    pub chain: String,
+    /// True when the exact planned rules were already in force and nothing was changed.
+    pub unchanged: bool,
+}
+
+/// 1-based positions in `DOCKER-USER` of our dispatch jump(s) and of the last
+/// jump to a BlackSpider egress chain.
+fn hook_positions(r: &dyn CommandRunner) -> Result<(Vec<usize>, Option<usize>), String> {
+    let listing = r.iptables(&args(&["-S", HOOK]))?;
+    if !listing.success {
+        return Err(format!("{HOOK} chain not found; is Docker running?"));
+    }
+    let ours_line = format!("-A {HOOK} -j {DISPATCH}");
+    let mut ours = Vec::new();
+    let mut last_bs = None;
+    let rules = listing
+        .stdout
+        .lines()
+        .filter(|l| l.starts_with(&format!("-A {HOOK} ")));
+    for (i, line) in rules.enumerate() {
+        let pos = i + 1;
+        if line.trim_end() == ours_line {
+            ours.push(pos);
+        } else if line.contains(&format!("-j {BLACKSPIDER_PREFIX}")) {
+            last_bs = Some(pos);
+        }
+    }
+    Ok((ours, last_bs))
+}
+
+/// Ensures exactly one `DOCKER-USER -j PHANTOM_PROFILE` jump, placed after every
+/// BlackSpider egress jump. A misplaced jump is corrected by inserting the new
+/// one first and then deleting the old, so profile rules never stop applying.
+fn ensure_hook(r: &dyn CommandRunner) -> Result<(), String> {
+    let (ours, last_bs) = hook_positions(r)?;
+    let well_placed = |p: usize| last_bs.is_none_or(|b| p > b);
+    if ours.len() == 1 && well_placed(ours[0]) {
+        return Ok(());
+    }
+    if !ours.iter().any(|p| well_placed(*p)) {
+        let at = last_bs.map_or(1, |b| b + 1);
+        must(r, args(&["-I", HOOK, &at.to_string(), "-j", DISPATCH]))?;
+    }
+    // Remove extra or misplaced jumps; `-D` removes the first match each time.
+    loop {
+        let (ours, last_bs) = hook_positions(r)?;
+        let first_misplaced = ours
+            .first()
+            .is_some_and(|p| last_bs.is_some_and(|b| *p < b));
+        if ours.len() <= 1 && !first_misplaced {
+            return Ok(());
+        }
+        must(r, args(&["-D", HOOK, "-j", DISPATCH]))?;
+    }
+}
+
+/// Problems found when reading a chain back against the plan (empty = exact match).
+fn read_back_problems(
+    r: &dyn CommandRunner,
+    plan: &Plan,
+    chain: &str,
+) -> Result<Vec<String>, String> {
+    let mut problems = Vec::new();
+    if !chain.starts_with(&plan.base) {
+        problems.push(format!(
+            "receipt chain {chain} does not belong to {}",
+            plan.asset_id
+        ));
+        return Ok(problems);
+    }
+    let listing = r.iptables(&args(&["-S", chain]))?;
+    if !listing.success {
+        problems.push(format!("chain {chain} is missing"));
+        return Ok(problems);
+    }
+    let count = listing
+        .stdout
+        .lines()
+        .filter(|l| l.starts_with("-A "))
+        .count();
+    if count != plan.rules.len() {
+        problems.push(format!(
+            "chain {chain} has {count} rules, expected {}",
+            plan.rules.len()
+        ));
+    }
+    for rule in &plan.rules {
+        if !ok(r, with(&["-C", chain], rule))? {
+            problems.push(format!("missing rule: {}", rule.join(" ")));
+        }
+    }
+    for d in dispatch_rules(plan, chain) {
+        if !ok(r, with(&["-C", DISPATCH], &d))? {
+            problems.push(format!("missing dispatch: {}", d.join(" ")));
+        }
+    }
+    let (ours, last_bs) = hook_positions(r)?;
+    match ours.as_slice() {
+        [] => problems.push(format!("{HOOK} does not jump to {DISPATCH}")),
+        [p] if last_bs.is_some_and(|b| *p < b) => problems.push(format!(
+            "{DISPATCH} is evaluated before BlackSpider's egress chain in {HOOK}; BlackSpider's drop logs would be hidden"
+        )),
+        [_] => {}
+        many => problems.push(format!("{HOOK} jumps to {DISPATCH} {} times", many.len())),
+    }
+    Ok(problems)
+}
+
+/// Removes every dispatch jump to `chain`, then flushes and deletes it. Best effort:
+/// used only to undo a generation this run created.
+fn discard_generation(r: &dyn CommandRunner, plan: &Plan, chain: &str) {
+    for d in dispatch_rules(plan, chain) {
+        while ok(r, with(&["-C", DISPATCH], &d)).unwrap_or(false) {
+            if !ok(r, with(&["-D", DISPATCH], &d)).unwrap_or(false) {
+                break;
+            }
+        }
+    }
+    let _ = r.iptables(&args(&["-F", chain]));
+    let _ = r.iptables(&args(&["-X", chain]));
+}
+
+/// Applies the plan atomically and idempotently. Returns the active chain.
 pub fn apply(r: &dyn CommandRunner, plan: &Plan) -> Result<String, String> {
+    apply_profile(r, plan).map(|a| a.chain)
+}
+
+/// Applies the plan:
+///
+/// 1. If the active generation already holds exactly the planned rules, nothing
+///    is changed (idempotent re-application).
+/// 2. Otherwise the new generation chain is built completely, the dispatch jumps
+///    are pointed at it, and it is **read back** while the previous generation
+///    still exists. If the read-back does not match, the new generation is
+///    discarded and the previous one, untouched, stays in force (exact rollback).
+/// 3. Only then is the previous generation removed.
+pub fn apply_profile(r: &dyn CommandRunner, plan: &Plan) -> Result<Applied, String> {
     if !ok(r, args(&["-S", HOOK]))? {
         return Err(format!("{HOOK} chain not found; is Docker running?"));
     }
     if !ok(r, args(&["-S", DISPATCH]))? {
         must(r, args(&["-N", DISPATCH]))?;
     }
-    if !ok(r, args(&["-C", HOOK, "-j", DISPATCH]))? {
-        must(r, args(&["-I", HOOK, "1", "-j", DISPATCH]))?;
-    }
+    ensure_hook(r)?;
     let old = active_chain(r, plan)?;
+    if let Some(current) = &old
+        && read_back_problems(r, plan, current)?.is_empty()
+    {
+        return Ok(Applied {
+            chain: current.clone(),
+            unchanged: true,
+        });
+    }
     let new = if old.as_deref() == Some(&format!("{}_A", plan.base)) {
         format!("{}_B", plan.base)
     } else {
@@ -240,17 +388,22 @@ pub fn apply(r: &dyn CommandRunner, plan: &Plan) -> Result<String, String> {
     };
     if let Err(e) = build() {
         // The previous generation is untouched and still in force. Remove what we added.
-        for d in dispatch_rules(plan, &new) {
-            while ok(r, with(&["-C", DISPATCH], &d)).unwrap_or(false) {
-                if !ok(r, with(&["-D", DISPATCH], &d)).unwrap_or(false) {
-                    break;
-                }
-            }
-        }
-        let _ = r.iptables(&args(&["-F", &new]));
-        let _ = r.iptables(&args(&["-X", &new]));
+        discard_generation(r, plan, &new);
         return Err(format!(
             "{e}; the previous profile (if any) is still in force"
+        ));
+    }
+    // Read back before committing. The new dispatch jumps sit above the old ones,
+    // so the new rules are already in force; the old generation is still intact.
+    let problems = match read_back_problems(r, plan, &new) {
+        Ok(p) => p,
+        Err(e) => vec![format!("read-back failed: {e}")],
+    };
+    if !problems.is_empty() {
+        discard_generation(r, plan, &new);
+        return Err(format!(
+            "read-back after apply did not match the profile ({}); rolled back, the previous profile (if any) is still in force",
+            problems.join("; ")
         ));
     }
     if let Some(old) = old {
@@ -262,52 +415,15 @@ pub fn apply(r: &dyn CommandRunner, plan: &Plan) -> Result<String, String> {
         must(r, args(&["-F", &old]))?;
         must(r, args(&["-X", &old]))?;
     }
-    Ok(new)
+    Ok(Applied {
+        chain: new,
+        unchanged: false,
+    })
 }
 
 /// Reads the live rules back and compares them with the plan.
 pub fn verify(r: &dyn CommandRunner, plan: &Plan, chain: &str) -> Verification {
-    let check = || -> Result<Vec<String>, String> {
-        let mut problems = Vec::new();
-        if !chain.starts_with(&plan.base) {
-            problems.push(format!(
-                "receipt chain {chain} does not belong to {}",
-                plan.asset_id
-            ));
-            return Ok(problems);
-        }
-        let listing = r.iptables(&args(&["-S", chain]))?;
-        if !listing.success {
-            problems.push(format!("chain {chain} is missing"));
-            return Ok(problems);
-        }
-        let count = listing
-            .stdout
-            .lines()
-            .filter(|l| l.starts_with("-A "))
-            .count();
-        if count != plan.rules.len() {
-            problems.push(format!(
-                "chain {chain} has {count} rules, expected {}",
-                plan.rules.len()
-            ));
-        }
-        for rule in &plan.rules {
-            if !ok(r, with(&["-C", chain], rule))? {
-                problems.push(format!("missing rule: {}", rule.join(" ")));
-            }
-        }
-        for d in dispatch_rules(plan, chain) {
-            if !ok(r, with(&["-C", DISPATCH], &d))? {
-                problems.push(format!("missing dispatch: {}", d.join(" ")));
-            }
-        }
-        if !ok(r, args(&["-C", HOOK, "-j", DISPATCH]))? {
-            problems.push(format!("{HOOK} does not jump to {DISPATCH}"));
-        }
-        Ok(problems)
-    };
-    match check() {
+    match read_back_problems(r, plan, chain) {
         Ok(p) if p.is_empty() => {
             Verification::Confirmed(json!({"chain": chain, "rules": plan.rules.len()}))
         }
