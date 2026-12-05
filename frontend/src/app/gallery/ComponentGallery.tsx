@@ -66,12 +66,14 @@ export function ComponentGallery() {
 
   return (
     <div className="flex flex-col gap-3 overflow-y-auto pb-2" data-testid="component-gallery">
-      <header>
+      <header className="workspace-panel border-border-subtle bg-surface-raised rounded-lg border px-4 py-3">
         <p className="text-text-muted text-[0.6875rem] font-semibold tracking-wide uppercase">
           Component gallery
         </p>
-        <h1 className="text-xl font-semibold tracking-tight">Evidence design language</h1>
-        <p className="text-text-muted mt-0.5 max-w-3xl text-xs">
+        <h1 className="mt-1 text-lg font-semibold tracking-tight sm:text-xl">
+          Evidence design language
+        </h1>
+        <p className="text-text-muted mt-1 max-w-3xl text-xs">
           Colour is never the only cue: every evidence kind also carries a glyph, a border style and
           a text label. Risk and confidence are shown separately, never as one gauge.
         </p>

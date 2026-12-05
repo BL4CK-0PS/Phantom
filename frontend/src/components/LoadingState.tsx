@@ -12,16 +12,19 @@ export function LoadingState({ label }: LoadingStateProps) {
     <div
       role="status"
       aria-live="polite"
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-2.5"
       data-testid="loading-state"
     >
       <span className="sr-only">{label}</span>
       {[0, 1, 2].map((index) => (
-        <span
+        <div
           key={index}
           aria-hidden="true"
-          className="border-border-subtle bg-surface-inset block h-12 animate-pulse rounded-md border"
-        />
+          className="border-border-subtle bg-surface-inset/70 flex animate-pulse flex-col gap-2 rounded-md border p-3"
+        >
+          <span className="bg-border-subtle block h-2.5 w-1/3 rounded" />
+          <span className="bg-border-subtle block h-3 w-4/5 rounded" />
+        </div>
       ))}
     </div>
   );

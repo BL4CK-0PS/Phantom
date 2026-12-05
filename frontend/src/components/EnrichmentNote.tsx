@@ -17,7 +17,7 @@ export function EnrichmentNote({ provider, mispEventIds, tags, lookedUpAt }: Enr
   return (
     <aside
       aria-labelledby="enrichment-heading"
-      className="border-context/60 bg-surface-inset rounded-md border border-dashed px-3 py-2"
+      className="border-context/60 bg-surface-inset/70 rounded-md border border-dashed px-3 py-2.5"
       data-testid="enrichment-note"
     >
       <h3

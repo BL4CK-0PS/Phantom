@@ -17,17 +17,21 @@ const KINDS: { kind: GraphNodeKind; shape: string }[] = [
  */
 export function GraphLegend() {
   return (
-    <div className="border-border-subtle border-t px-3 py-2" data-testid="graph-legend">
-      <ul className="text-text-muted flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.6875rem]">
+    <div
+      className="border-border-subtle bg-surface-inset/40 border-t px-3 py-2"
+      data-testid="graph-legend"
+    >
+      <ul className="text-text-muted flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[0.6875rem]">
         {KINDS.map(({ kind, shape }) => (
           <li key={kind} className="flex items-center gap-1.5">
             <span
               aria-hidden="true"
               className={`node-glyph node-glyph--${shape} !h-3 !w-3 !border`}
             />
-            {NODE_KIND_LABELS[kind]}
+            <span>{NODE_KIND_LABELS[kind]}</span>
           </li>
         ))}
+        <li aria-hidden="true" className="bg-border-subtle hidden h-3 w-px sm:inline-block" />
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="border-border inline-block h-0 w-5 border-t-2" />
           Strong method

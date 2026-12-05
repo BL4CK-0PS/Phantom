@@ -34,7 +34,7 @@ export function ProvenanceBlock({
 }: ProvenanceBlockProps) {
   return (
     <dl
-      className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-xs"
+      className="border-border-subtle bg-surface-inset/50 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-md border px-2.5 py-2 text-xs"
       data-testid="provenance-block"
     >
       <dt className="text-text-muted">Sensor</dt>

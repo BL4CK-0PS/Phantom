@@ -23,9 +23,13 @@ export function EventTimeline({ events, selectedEventId, onSelectEvent }: EventT
   }
 
   return (
-    <ol className="flex flex-col gap-2" aria-label="Investigation event timeline">
+    <ol className="timeline-list flex flex-col gap-2.5" aria-label="Investigation event timeline">
       {events.map((event) => (
-        <li key={event.id}>
+        <li key={event.id} className="timeline-list__item">
+          <span
+            aria-hidden="true"
+            className={`timeline-list__node timeline-list__node--${event.evidenceType}`}
+          />
           <EventCard
             event={event}
             selected={event.id === selectedEventId}

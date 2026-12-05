@@ -71,16 +71,19 @@ export function EvidenceDetails({
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
+      <div className="border-border-subtle border-b pb-3">
         <p className="text-text-muted text-[0.6875rem] font-semibold tracking-wide uppercase">
           Selected evidence
         </p>
-        <p className="text-text-muted mt-1 text-xs">{formatDateTime(event.timestamp)}</p>
-        <h3 className="mt-1 text-base font-semibold">{eventHeadline(event)}</h3>
+        <p className="text-text-muted mt-1 font-mono text-[0.6875rem] tabular-nums">
+          {formatDateTime(event.timestamp)}
+        </p>
+        <h3 className="mt-1 text-base leading-snug font-semibold">{eventHeadline(event)}</h3>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <EvidenceBadge kind={event.evidenceType} />
-          <span className="text-text-muted text-xs">
-            {SENSOR_LABELS[event.source.sensor]} · {event.source.sensorId}
+          <span className="border-border-subtle bg-surface-inset text-text-muted rounded border px-1.5 py-0.5 text-[0.6875rem]">
+            {SENSOR_LABELS[event.source.sensor]} ·{' '}
+            <span className="font-mono">{event.source.sensorId}</span>
           </span>
         </div>
         <p className="text-text-muted mt-2 text-xs">
@@ -90,17 +93,20 @@ export function EvidenceDetails({
 
       {command ? (
         <div>
-          <h3 className="text-text-muted mb-1 text-xs font-semibold tracking-wide uppercase">
+          <h3 className="text-text-muted mb-1.5 text-xs font-semibold tracking-wide uppercase">
             Command
           </h3>
-          <div className="border-border-subtle bg-surface-inset rounded border px-2 py-1.5">
+          <div className="border-border-subtle bg-surface-inset flex items-start gap-1.5 rounded-md border px-2.5 py-2">
+            <span className="text-text-muted font-mono text-xs select-none" aria-hidden="true">
+              $
+            </span>
             <CommandText text={command} />
           </div>
         </div>
       ) : null}
 
       {event.rule ? (
-        <div>
+        <div className="border-border-subtle bg-surface-inset/40 rounded-md border px-2.5 py-2">
           <h3 className="text-text-muted mb-1 text-xs font-semibold tracking-wide uppercase">
             Sensor claim
           </h3>
@@ -120,10 +126,10 @@ export function EvidenceDetails({
 
       {event.network ? (
         <div>
-          <h3 className="text-text-muted mb-1 text-xs font-semibold tracking-wide uppercase">
+          <h3 className="text-text-muted mb-1.5 text-xs font-semibold tracking-wide uppercase">
             Network
           </h3>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+          <dl className="border-border-subtle bg-surface-inset/50 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-md border px-2.5 py-2 text-xs">
             <dt className="text-text-muted">Source</dt>
             <dd className="font-mono">
               {event.network.srcIp ?? 'not recorded'}
@@ -183,13 +189,19 @@ export function EvidenceDetails({
               const otherId = link.source === event.id ? link.target : link.source;
               const otherIsEvent = events.some((candidate) => candidate.id === otherId);
               return (
-                <li key={link.id} className="border-border-subtle rounded border px-2 py-1.5">
+                <li
+                  key={link.id}
+                  className="border-border-subtle bg-surface-inset/30 rounded-md border px-2.5 py-2"
+                >
                   <p className="text-text-muted text-[0.6875rem]">
-                    {link.relation.replace(/_/g, ' ')} ·{' '}
+                    <span className="font-mono font-medium">
+                      {link.relation.replace(/_/g, ' ')}
+                    </span>{' '}
+                    ·{' '}
                     {otherIsEvent ? (
                       <button
                         type="button"
-                        className="text-text hover:text-focus text-left underline underline-offset-2"
+                        className="text-text hover:text-focus cursor-pointer text-left underline underline-offset-2"
                         onClick={() => onSelectEvent(otherId)}
                       >
                         {nodeLabel(graph, otherId)}

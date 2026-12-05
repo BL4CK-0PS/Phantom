@@ -62,43 +62,58 @@ export function InvestigationWorkspace({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-text-muted text-[0.6875rem] font-semibold tracking-wide uppercase">
-            Investigation workspace
-          </p>
-          <h1 className="text-xl font-semibold tracking-tight">
-            {loading
-              ? 'Loading investigation…'
-              : (investigation?.title ?? 'No investigation selected')}
-          </h1>
-          {loading ? (
-            <p className="text-text-muted mt-0.5 text-xs">Waiting for investigation data.</p>
-          ) : investigation ? (
-            <p className="text-text-muted mt-0.5 text-xs">
-              {investigation.id} · updated {formatDateTime(investigation.updatedAt)}
-            </p>
-          ) : (
-            <p className="text-text-muted mt-0.5 text-xs">
-              Open an investigation to see its timeline, evidence graph and provenance.
-            </p>
-          )}
-        </div>
+      <header className="workspace-panel border-border-subtle bg-surface-raised flex flex-col gap-3 rounded-lg border px-4 py-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-text-muted text-[0.6875rem] font-semibold tracking-wide uppercase">
+                Investigation workspace
+              </p>
+              {investigation ? (
+                <span className="border-border-subtle bg-surface-inset text-text inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[0.6875rem] font-medium">
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      investigation.status === 'open' ? 'bg-evidence-observed' : 'bg-text-muted'
+                    }`}
+                  />
+                  <span className="text-text-muted">Status:</span>
+                  {investigation.status === 'open' ? 'Open' : 'Closed'}
+                </span>
+              ) : null}
+            </div>
+            <h1 className="mt-1 text-lg font-semibold tracking-tight sm:text-xl">
+              {loading
+                ? 'Loading investigation…'
+                : (investigation?.title ?? 'No investigation selected')}
+            </h1>
+            {loading ? (
+              <p className="text-text-muted mt-0.5 text-xs">Waiting for investigation data.</p>
+            ) : investigation ? (
+              <p className="text-text-muted mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                <span className="bg-surface-inset rounded px-1.5 py-0.5 font-mono text-[0.6875rem]">
+                  {investigation.id}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>Updated {formatDateTime(investigation.updatedAt)}</span>
+              </p>
+            ) : (
+              <p className="text-text-muted mt-0.5 text-xs">
+                Open an investigation to see its timeline, evidence graph and provenance.
+              </p>
+            )}
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {investigation ? (
-            <span className="border-border-subtle rounded border px-2 py-0.5 text-xs">
-              <span className="text-text-muted">Status: </span>
-              {investigation.status === 'open' ? 'Open' : 'Closed'}
-            </span>
-          ) : null}
           {sensors.length > 0 ? (
-            <ul className="flex flex-wrap gap-2" aria-label="Sensor health">
+            <ul className="flex flex-wrap items-center gap-2" aria-label="Sensor health">
               {sensors.map((sensor) => (
-                <li key={sensor.sensorId} className="flex items-center gap-1.5">
-                  <span className="text-text-muted text-[0.6875rem]">
+                <li
+                  key={sensor.sensorId}
+                  className="border-border-subtle bg-surface-inset/50 flex items-center gap-2 rounded-md border px-2 py-1"
+                >
+                  <span className="text-text text-[0.6875rem] font-medium">
                     {SENSOR_LABELS[sensor.sensor]}{' '}
-                    <span className="font-mono">{sensor.sensorId}</span>
+                    <span className="text-text-muted font-mono font-normal">{sensor.sensorId}</span>
                   </span>
                   <SensorHealthChip status={sensor.status} lastSeen={sensor.lastSeen} />
                 </li>

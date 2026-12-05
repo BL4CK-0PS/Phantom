@@ -70,7 +70,7 @@ export function EvidenceGraph({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="border-border-subtle flex h-full min-h-0 flex-col overflow-hidden rounded-md border">
       <div
         className="h-full min-h-[22rem] flex-1"
         data-testid="evidence-graph"

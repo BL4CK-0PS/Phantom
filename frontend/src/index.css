@@ -123,7 +123,14 @@
     background-color: var(--surface);
     color: var(--text);
     font-family: var(--font-sans);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-subtle) transparent;
   }
 
   :focus-visible {
@@ -381,26 +388,90 @@
     background-color: color-mix(in srgb, var(--evidence-predicted) 22%, var(--surface-raised));
   }
 
+  .workspace-panel {
+    box-shadow: 0 1px 2px color-mix(in srgb, #000000 7%, transparent);
+  }
+
+  .timeline-list {
+    position: relative;
+    padding-left: 1.125rem;
+  }
+
+  .timeline-list::before {
+    content: '';
+    position: absolute;
+    left: 0.3125rem;
+    top: 0.75rem;
+    bottom: 0.75rem;
+    width: 1px;
+    background-color: var(--border-subtle);
+  }
+
+  .timeline-list__item {
+    position: relative;
+  }
+
+  .timeline-list__node {
+    position: absolute;
+    left: -1.125rem;
+    top: 0.875rem;
+    width: 0.6875rem;
+    height: 0.6875rem;
+    border-radius: 9999px;
+    border: 2px solid;
+    background-color: var(--surface-raised);
+  }
+
+  .timeline-list__node--observed {
+    border-color: var(--evidence-observed);
+    background-color: var(--evidence-observed);
+  }
+
+  .timeline-list__node--inferred {
+    border-color: var(--evidence-inferred);
+    background-color: color-mix(in srgb, var(--evidence-inferred) 25%, var(--surface-raised));
+  }
+
+  .timeline-list__node--predicted {
+    border-style: dashed;
+    border-color: var(--evidence-predicted);
+    background-color: var(--surface-raised);
+  }
+
+  .event-card {
+    box-shadow: 0 1px 2px color-mix(in srgb, #000000 5%, transparent);
+  }
+
+  .event-card--selected {
+    background-color: color-mix(in srgb, var(--focus) 5%, var(--surface-raised));
+  }
+
   .graph-node {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    width: 15rem;
+    width: 15.25rem;
     border: 1px solid var(--border);
     border-radius: 0.5rem;
     background-color: var(--surface-raised);
-    padding: 0.4375rem 0.5rem;
+    padding: 0.5rem 0.625rem;
     text-align: left;
     cursor: pointer;
+    box-shadow: 0 1px 3px color-mix(in srgb, #000000 8%, transparent);
+    transition:
+      border-color 140ms ease,
+      box-shadow 140ms ease;
   }
 
   .graph-node:hover {
     border-color: var(--focus);
+    box-shadow: 0 2px 6px color-mix(in srgb, #000000 12%, transparent);
   }
 
   .graph-node--selected {
     outline: 2px solid var(--focus);
     outline-offset: 1px;
+    background-color: color-mix(in srgb, var(--focus) 6%, var(--surface-raised));
   }
 
   .graph-node--predicted {
@@ -408,7 +479,7 @@
   }
 
   .graph-canvas {
-    background-color: var(--surface);
+    background-color: var(--surface-inset);
     background-image: radial-gradient(var(--border-subtle) 1px, transparent 1px);
     background-size: 18px 18px;
   }
@@ -416,10 +487,18 @@
   .graph-canvas .react-flow__edge-text {
     fill: var(--text-muted);
     font-size: 10px;
+    font-weight: 500;
   }
 
   .graph-canvas .react-flow__edge-textbg {
-    fill: var(--surface);
+    fill: var(--surface-raised);
+  }
+
+  .graph-canvas .react-flow__controls {
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.5rem;
+    overflow: hidden;
+    box-shadow: 0 1px 3px color-mix(in srgb, #000000 10%, transparent);
   }
 
   .graph-canvas .react-flow__controls-button {
@@ -427,6 +506,22 @@
     border-color: var(--border-subtle);
     color: var(--text);
     fill: var(--text);
+  }
+
+  .graph-canvas .react-flow__controls-button:hover {
+    background-color: var(--surface-inset);
+  }
+
+  .graph-canvas .react-flow__attribution {
+    background-color: color-mix(in srgb, var(--surface-raised) 85%, transparent);
+    color: var(--text-muted);
+    font-size: 0.625rem;
+    padding: 0.125rem 0.375rem;
+    border-top-left-radius: 0.25rem;
+  }
+
+  .graph-canvas .react-flow__attribution a {
+    color: var(--text-muted);
   }
 
   .graph-canvas .react-flow__node.selectable:focus-visible {

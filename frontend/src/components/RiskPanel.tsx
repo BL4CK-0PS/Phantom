@@ -49,33 +49,46 @@ export function RiskPanel({
 
       {assessed ? (
         <>
-          <p className="flex items-baseline gap-2">
-            <span className="text-2xl font-semibold tabular-nums" data-testid="risk-score">
-              {score === null ? '—' : score}
-            </span>
-            <span className="text-text-muted text-xs">risk score</span>
-          </p>
+          <div className="border-border-subtle bg-surface-inset/70 flex items-baseline justify-between gap-2 rounded-md border px-2.5 py-2">
+            <p className="flex items-baseline gap-2">
+              <span className="text-2xl font-semibold tabular-nums" data-testid="risk-score">
+                {score === null ? '—' : score}
+              </span>
+              <span className="text-text-muted text-xs">risk score</span>
+            </p>
+            {rules.length > 0 ? (
+              <span className="text-text-muted text-[0.6875rem] tabular-nums">
+                {rules.length} rule{rules.length === 1 ? '' : 's'}
+              </span>
+            ) : null}
+          </div>
           {rules.length > 0 ? (
             <div>
-              <p className="text-text-muted mb-1 text-xs">Contributing rules</p>
+              <p className="text-text-muted mb-1.5 text-[0.6875rem] font-medium">
+                Contributing rules
+              </p>
               <ul className="flex flex-col gap-1.5">
                 {rules.map((contribution) => (
                   <li
                     key={contribution.ruleId ?? contribution.rule}
-                    className="border-border-subtle rounded border px-2 py-1.5"
+                    className="border-border-subtle bg-surface-raised rounded-md border px-2.5 py-2"
                   >
-                    <p className="text-xs font-medium">
-                      {contribution.rule}
-                      {contribution.ruleId ? (
-                        <span className="text-text-muted ml-1.5 font-mono text-[0.6875rem]">
-                          ({contribution.ruleId})
-                        </span>
-                      ) : null}
-                    </p>
-                    <p className="text-text-muted mt-0.5 text-[0.6875rem]">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-xs leading-snug font-medium">
+                        {contribution.rule}
+                        {contribution.ruleId ? (
+                          <span className="text-text-muted ml-1.5 font-mono text-[0.6875rem]">
+                            ({contribution.ruleId})
+                          </span>
+                        ) : null}
+                      </p>
                       {contribution.points === undefined ? null : (
-                        <span className="mr-2 font-mono">+{contribution.points} pts</span>
+                        <span className="border-border-subtle bg-surface-inset text-text shrink-0 rounded border px-1.5 py-0.5 font-mono text-[0.6875rem] font-semibold tabular-nums">
+                          +{contribution.points} pts
+                        </span>
                       )}
+                    </div>
+                    <p className="text-text-muted mt-1 text-[0.6875rem]">
                       {contribution.weight === undefined ? null : (
                         <span className="mr-2 font-mono">weight {contribution.weight}</span>
                       )}
@@ -88,7 +101,7 @@ export function RiskPanel({
                               {onSelectEvidence ? (
                                 <button
                                   type="button"
-                                  className="hover:text-text font-mono text-[0.6875rem] break-all underline underline-offset-2"
+                                  className="text-text hover:text-focus cursor-pointer font-mono text-[0.6875rem] break-all underline underline-offset-2"
                                   onClick={() => onSelectEvidence(eventId)}
                                 >
                                   {eventId}

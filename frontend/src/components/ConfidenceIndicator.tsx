@@ -38,25 +38,32 @@ export function ConfidenceIndicator({
         <p className="text-text-muted text-xs">{missingValueMessage(resolvedTier)}</p>
       ) : (
         <>
-          <p className="flex items-baseline gap-2">
-            <span
-              className="text-confidence text-2xl font-semibold tabular-nums"
-              data-testid="confidence-value"
-            >
-              {clamped.toFixed(2)}
-            </span>
-            <span className="text-confidence text-xs font-medium" data-testid="confidence-tier">
-              {CONFIDENCE_TIER_LABELS[resolvedTier ?? confidenceTier(clamped)]}
-            </span>
-          </p>
-          <div
-            className="bg-surface-inset h-1.5 w-full overflow-hidden rounded-full"
-            aria-hidden="true"
-          >
+          <div className="border-border-subtle bg-surface-inset/70 rounded-md border px-2.5 py-2">
+            <p className="flex items-baseline justify-between gap-2">
+              <span
+                className="text-confidence text-2xl font-semibold tabular-nums"
+                data-testid="confidence-value"
+              >
+                {clamped.toFixed(2)}
+              </span>
+              <span
+                className="border-border-subtle bg-surface-raised text-confidence rounded border px-2 py-0.5 text-xs font-semibold"
+                data-testid="confidence-tier"
+              >
+                {CONFIDENCE_TIER_LABELS[resolvedTier ?? confidenceTier(clamped)]}
+              </span>
+            </p>
             <div
-              className="bg-confidence h-full rounded-full"
-              style={{ width: `${Math.round(clamped * 100)}%` }}
-            />
+              className="bg-surface-raised border-border-subtle relative mt-2 h-2 w-full overflow-hidden rounded-full border"
+              aria-hidden="true"
+            >
+              <div
+                className="bg-confidence h-full rounded-full transition-[width] duration-200"
+                style={{ width: `${Math.round(clamped * 100)}%` }}
+              />
+              <span className="bg-border/70 absolute inset-y-0 left-[70%] w-px" />
+              <span className="bg-border/70 absolute inset-y-0 left-[85%] w-px" />
+            </div>
           </div>
           {factors && factors.length > 0 ? (
             <ul
@@ -64,7 +71,12 @@ export function ConfidenceIndicator({
               aria-label="Confidence factors"
             >
               {factors.map((factor) => (
-                <li key={factor}>{factor}</li>
+                <li key={factor} className="flex items-start gap-1.5">
+                  <span aria-hidden="true" className="text-confidence mt-0.5">
+                    •
+                  </span>
+                  <span>{factor}</span>
+                </li>
               ))}
             </ul>
           ) : null}
